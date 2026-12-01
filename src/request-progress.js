@@ -7,7 +7,7 @@ const milestones = [
  {label:'Pago confirmado', next:'Jey Cee te indicará los próximos pasos según las condiciones acordadas.'}
 ];
 
-export function requestProgress(reference, {quote, verifyContact=false, emailOnly=false}={}) {
+export function requestProgress(reference, {quote, verifyContact=false, emailOnly=false, showReference=true}={}) {
  const current = quote?.status === 'accepted' ? (quote.paid_at ? 3 : 2)
   : quote?.sent_at ? 1 : 0;
  let next = milestones[current].next;
@@ -16,8 +16,9 @@ export function requestProgress(reference, {quote, verifyContact=false, emailOnl
  if (verifyContact) next = 'Confirma tu correo o teléfono para revisar la propuesta y los próximos pasos.';
  if (emailOnly) next = 'Guarda la referencia. Jey Cee revisará tu solicitud. Si quieres consultar los próximos pasos, usa WhatsApp.';
  return `<section class="request-progress" aria-label="Etapas de tu solicitud">
-  <ol>${milestones.map(({label},index)=>`<li${verifyContact ? '' : index === current ? ' aria-current="step"' : index < current ? ' class="is-complete"' : ''}>${label}</li>`).join('')}</ol>
-  <p><strong>Referencia:</strong> ${esc(reference)}${quote ? ' · '+esc(quote.number) : ''}</p>
   <p><strong>Siguiente paso:</strong> ${next}</p>
+  ${showReference ? '<p><strong>Referencia:</strong> '+esc(reference)+'</p>' : ''}
+  ${quote ? '<p><strong>Propuesta:</strong> '+esc(quote.number)+'</p>' : ''}
+  <ol>${milestones.map(({label},index)=>`<li${verifyContact ? '' : index === current ? ' aria-current="step"' : index < current ? ' class="is-complete"' : ''}>${label}</li>`).join('')}</ol>
  </section>`;
 }

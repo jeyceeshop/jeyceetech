@@ -225,3 +225,39 @@ html:has(#launch-promotion[open]) {
     box-shadow: none;
   }
 }
+
+.service-goals {
+  margin-bottom: clamp(40px, 6vw, 72px);
+}
+
+.service-goals h2 {
+  margin-bottom: 24px;
+}
+
+.service-goal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: clamp(20px, 3vw, 30px);
+  border: 1px solid #775035;
+  border-radius: 5px;
+  background: #251c16;
+}
+
+.service-goal h3 {
+  font-size: clamp(21px, 2.4vw, 26px);
+  line-height: 1.2;
+  margin: 0;
+}
+
+.service-goal p {
+  margin: 0;
+  color: #cbb6a8;
+  line-height: 1.65;
+}
+
+.service-goal .text-link {
+  margin-top: auto;
+  padding-top: 6px;
+}

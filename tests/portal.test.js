@@ -80,6 +80,28 @@ test('short sequential references require the existing contact before reading or
  res=response();await handler(req('POST',{}, {action:'message',reference:'JC-0001',contact:'+507 61234567',message:'Mensaje confirmado',messageId:randomUUID(),antispam:await challenge(handler)}),res);assert.equal(res.code,200);assert.ok(res.data.messages.some(m=>m.body==='Mensaje confirmado'));
  const admin=response();await makeAdminHandler({env,store:db})(req('GET',{action:'detail',reference:'JC-0001'},{},true),admin);assert.equal(admin.code,200);assert.equal(admin.data.entry.reference,'JC-0001');
 });
+test('automatic tracking refresh is read-only and restricted to the verified reference',async()=>{
+ const db=store(),handler=makeTrackingHandler({env,store:db});
+ db.entry.reference='JC-00000001';db.entry.kind='ticket';
+ async function post(body){const res=response();await handler(req('POST',{},body),res);return res;}
+ const lookup={action:'lookup',reference:'JC-0001'};
+ const unverified=await post({...lookup,antispam:await challenge(handler)});
+ assert.equal(unverified.data.refreshToken,undefined);
+ const verified=await post({...lookup,contact:db.entry.email,antispam:await challenge(handler)});
+ const refresh={action:'refresh',reference:'JC-0001',refreshToken:verified.data.refreshToken};
+ db.entry.status='waiting_client';
+ db.thread.push({id:'latest',author:'staff',visibility:'public',body:'¿Puedes enviar los pasos para reproducirlo?'});
+ const updated=await post(refresh);
+ assert.equal(updated.code,200);
+ assert.equal(updated.data.entry.status,'waiting_client');
+ assert.ok(updated.data.messages.some(m=>m.id==='latest'));
+ assert.ok(!JSON.stringify(updated.data).includes('NOTA SECRETA'));
+ assert.equal((await post({...refresh,reference:'JC-0002'})).code,401);
+ assert.equal((await post({...refresh,refreshToken:'invalid'})).code,401);
+ assert.equal((await post({...refresh,action:'message',message:'Prueba',messageId:randomUUID()})).code,400);
+ db.entry.email='new@example.test';
+ assert.equal((await post(refresh)).code,401);
+});
 test('numbered RPC is preferred, and only an absent numbering function falls back to the existing intake',async()=>{
  for(const missing of [false,true]){const calls=[];const db=makePortalStore(env,async(url)=>{calls.push(url);if(missing&&url.endsWith('portal_create_numbered_entry'))return new Response(JSON.stringify({code:'PGRST202',message:'Could not find the function public.portal_create_numbered_entry(p_entry)'}),{status:404});return new Response(JSON.stringify({entry:{reference:'JC-00000001'},inserted:true}),{status:200});});assert.equal((await db.create({})).entry.reference,'JC-00000001');assert.equal(calls.length,missing?2:1);assert.ok(calls[0].endsWith('portal_create_numbered_entry'));if(missing)assert.ok(calls[1].endsWith('portal_create_entry'));}
 });

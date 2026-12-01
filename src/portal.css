@@ -9,3 +9,31 @@
 #admin-login-status{white-space:pre-line;overflow-wrap:anywhere}
 
 .tracking-layout #tracking-verify{margin-top:25px}.tracking-layout #tracking-verify p{font-size:12px;line-height:1.8;color:#d2b49a}#tracking-verify-status{white-space:pre-line;color:#f2c29b}
+
+.request-progress {
+  margin-block: 24px;
+  text-align: start;
+}
+
+.request-progress ol {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 18px;
+  padding-left: 24px;
+  color: var(--muted);
+}
+
+.request-progress li[aria-current="step"],
+.request-progress li.is-complete {
+  color: var(--text);
+}
+
+.request-progress li[aria-current="step"] {
+  color: var(--peach);
+  font-weight: 700;
+}
+
+.request-progress p {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}

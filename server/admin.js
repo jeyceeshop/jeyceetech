@@ -36,7 +36,7 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
   const reference=storageReference(String(req.query?.reference||'').trim().toUpperCase());if(!portalReferencePattern.test(reference))return send(400,{error:'Referencia no válida.'});
   if(action==='detail'&&req.method==='GET'){const entry=await db.find(reference);if(!entry)return send(404,{error:'No encontramos esa solicitud.'});return send(200,{entry:adminEntry(entry),messages:await db.messages(reference)});}
   if(req.method==='GET'&&action==='quotes')return send(200,{quotes:await db.quotes(reference)});
-  if(req.method==='POST'&&['quote-save','quote-send','quote-resend','quote-withdraw'].includes(action))return send(200,await administerQuote(action,reference,readJson(req,70000),{db,env,notifier}));
+  if(req.method==='POST'&&['quote-save','quote-send','quote-resend','quote-withdraw','quote-confirm-payment'].includes(action))return send(200,await administerQuote(action,reference,readJson(req,70000),{db,env,notifier}));
   if(req.method!=='POST'||!['update','reply','note'].includes(action))return send(405,{error:'Acción o método no permitido.'});
   const data=readJson(req);if(!Number.isInteger(data.version)||data.version<1)return send(400,{error:'Recarga el registro antes de modificarlo.'});
   let payload={};
@@ -58,5 +58,5 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
    try{notification=await notifier(entry,text,{env,trackingUrl:link,staffName:payload.staffName,staffRole:payload.staffRole});}catch{notification='failed';}
   }
   return send(200,{entry:adminEntry(entry),notification});
- }catch(error){if(error.portalCode==='PORTAL_DATABASE_SETUP_REQUIRED'&&(action.startsWith('quote')||action.startsWith('content')))error.portalMessage='Activa las nuevas funciones ejecutando el archivo completo database/admin-proposals-content.sql en Supabase → SQL Editor.';if(error.retryAfter)res.setHeader('Retry-After',String(error.retryAfter));return send(error.status||503,{...(error.portalCode?{code:error.portalCode}:{}),error:error.portalMessage||(error.status&&error.status!==503?error.message:'No pudimos completar la operación. Revisa la configuración del portal e inténtalo de nuevo.')});}
+ }catch(error){if(error.portalCode==='PORTAL_DATABASE_SETUP_REQUIRED'&&(action.startsWith('quote')||action.startsWith('content')))error.portalMessage=action==='quote-confirm-payment'?'Habilita la confirmación de pagos ejecutando database/portal-payment-confirmation.sql en Supabase → SQL Editor.':'Activa las nuevas funciones ejecutando el archivo completo database/admin-proposals-content.sql en Supabase → SQL Editor.';if(error.retryAfter)res.setHeader('Retry-After',String(error.retryAfter));return send(error.status||503,{...(error.portalCode?{code:error.portalCode}:{}),error:error.portalMessage||(error.status&&error.status!==503?error.message:'No pudimos completar la operación. Revisa la configuración del portal e inténtalo de nuevo.')});}
 };}

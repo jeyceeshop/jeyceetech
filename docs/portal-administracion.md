@@ -107,3 +107,9 @@ La campaña de cupones fue retirada del registro, checkout y administración. Su
 ## Cotizaciones y editor de contenido
 
 Para añadir estas funciones al portal existente, ejecuta todo [database/admin-proposals-content.sql](../database/admin-proposals-content.sql) en Supabase → SQL Editor → Run. No requiere nuevas variables ni cambiar la contraseña. Se conserva la información actual. Consulta [las instrucciones de publicación y aceptación](cotizaciones-y-contenido.md).
+
+### Confirmación manual de pagos
+
+Si el portal ya estaba instalado, ejecuta `database/portal-payment-confirmation.sql` completo en Supabase → SQL Editor. Las instalaciones nuevas con `database/portal.sql` ya incluyen esta función.
+
+En Administración abre la propuesta aceptada y usa **Confirmar pago** después de verificar en Yappy que recibiste el importe total acordado. Seguimiento muestra **Pago confirmado** cuando el cliente confirma su contacto. El portal conserva la aceptación original y registra la fecha de verificación. La confirmación del portal es un registro manual y no emite una factura.

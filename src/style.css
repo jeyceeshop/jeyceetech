@@ -162,3 +162,66 @@ html:has(#launch-promotion[open]) {
     background: linear-gradient(90deg, #271811fa 0%, #271811ce 52%, #27181126 100%);
   }
 }
+
+/* Customer navigation uses the same disclosure as the service menu. */
+.nav-client {
+  position: relative;
+}
+
+#client-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  white-space: nowrap;
+}
+
+#client-toggle[aria-expanded="true"],
+.nav-client:has([aria-current="page"]) #client-toggle {
+  color: var(--peach);
+}
+
+#client-dropdown {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  min-width: 180px;
+  padding: 8px;
+  background: #211b17;
+  border: 1px solid #594236;
+  border-top: 2px solid var(--peach);
+  border-radius: 0 0 6px 6px;
+  box-shadow: 0 18px 30px #0007;
+}
+
+#client-dropdown a {
+  display: block;
+  padding: 12px;
+}
+
+#client-dropdown a:hover {
+  background: #31241b;
+}
+
+@media (max-width: 1024px) {
+  .nav-client {
+    border-bottom: 1px solid #45342a;
+  }
+
+  #client-toggle {
+    width: 100%;
+    justify-content: space-between;
+    padding: 17px 0;
+  }
+
+  #client-dropdown {
+    position: static;
+    margin-bottom: 12px;
+    border-top-width: 1px;
+    border-radius: 6px;
+    box-shadow: none;
+  }
+}

@@ -17,7 +17,7 @@ const pages={
  '/recursos':{title:'Guías de diseño, web y marketing para Panamá | Jey Cee',description:'Guías para emprendedores y pymes en Panamá: precios de páginas web, diseño, briefs y marketing digital. Prepara tu próximo proyecto con Jey Cee.',label:'Recursos',type:'CollectionPage'}
 };
 const privatePages={
- '/checkout':['Prepara el brief de tu servicio | Jey Cee','Describe tu proyecto y solicita una cotización por el WhatsApp oficial de Jey Cee.'],
+ '/checkout':['Prepara el brief de tu servicio | Jey Cee','Describe tu proyecto, pide una cotización gratis y guarda la referencia para consultar los próximos pasos.'],
  '/admin':['Administración privada | Jey Cee','Acceso privado del equipo de Jey Cee.'],
  '/admin/demo':['Demostración de administración | Jey Cee','Vista de ejemplo con datos ficticios; no contiene solicitudes reales.'],
  '/seguimiento':['Seguimiento de pedidos y tickets | Jey Cee','Consulta el estado y la conversación de tu solicitud.'],

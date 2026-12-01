@@ -1,3 +1,5 @@
+import {requestProgress} from './request-progress.js';
+import {requestWhatsApp} from './whatsapp.js';
 import {quoteCard} from './quote-ui.js';
 import {installAntiSpam} from './antispam.js';
 import {portalRequest,esc,badge,dateLabel,messageCards} from './portal-ui.js';
@@ -19,6 +21,11 @@ export function initTracking(){
  function paint(data){
   reply.hidden=!data.conversationAvailable;verify.hidden=!(data.contactRequired||data.quoteContactRequired);document.querySelector('#tracking-legacy-help').hidden=data.conversationAvailable===true||data.contactRequired===true;
   document.querySelector('#tracking-summary').innerHTML=`<article class="panel tracking-summary"><span class="eyebrow">${data.entry.kind==='order'?'PEDIDO':'TICKET'} / ${esc(data.entry.reference)}</span>${badge(data.entry.status)}<h2>${esc(data.entry.service)}</h2>${data.entry.plan?'<p>'+esc(data.entry.plan)+'</p>':''}<p>${statusFor(data.entry.status).hint}</p><dl><div><dt>Recibido</dt><dd>${dateLabel(data.entry.createdAt)}</dd></div><div><dt>Última actualización</dt><dd>${dateLabel(data.entry.updatedAt)}</dd></div>${data.entry.dueDate?'<div><dt>Fecha objetivo acordada</dt><dd>'+dateLabel(data.entry.dueDate)+'</dd></div>':''}</dl></article>`;
+  const quotes=data.quotes||[];
+  const quote=quotes.find(q=>q.status==='accepted')||quotes.find(q=>q.status==='sent')||quotes[0];
+  const summary=document.querySelector('#tracking-summary .tracking-summary');
+  if(data.entry.kind==='order'||quote)summary.insertAdjacentHTML('beforeend',requestProgress(data.entry.reference,{quote,verifyContact:data.quoteContactRequired}));
+  summary.insertAdjacentHTML('beforeend',`<a class="text-link" href="${requestWhatsApp(data.entry.reference)}" target="_blank" rel="noopener noreferrer">Consultar por WhatsApp ↗</a>`);
   paintQuotes(data);
   const thread=document.querySelector('#tracking-messages');thread.innerHTML=messageCards(data.messages);thread.scrollTop=thread.scrollHeight;
  }
@@ -28,7 +35,7 @@ export function initTracking(){
   for(const form of box.querySelectorAll('form')){
    const q=data.quotes.find(q=>q.id===form.dataset.quote),status=form.querySelector('[data-decision-status]'),guard=guardFor(form,status);guard.renew();
    form.elements.decision.onchange=()=>{const changes=form.elements.decision.value==='changes';form.querySelector('[data-change-note]').hidden=!changes;form.elements.note.required=changes;form.querySelector('[data-consent]').hidden=changes;form.elements.consent.required=!changes;};
-   form.onsubmit=async event=>{event.preventDefault();if(!credentials||guard.button.disabled)return;guard.setBusy(true);status.textContent='Registrando respuesta…';try{const response=await portalRequest('/api/tracking',{method:'POST',body:JSON.stringify({...credentials,action:'quote-decision',id:q.id,version:q.version,name:form.elements.name.value,decision:form.elements.decision.value,note:form.elements.note.value,consent:form.elements.consent.checked,antispam:guard.guard.payload()})});paint(response);replyStatus.textContent='Respuesta registrada. El equipo podrá verla en administración.';}catch(error){status.textContent=error.message;await guard.renew();guard.setBusy(false);}};
+   form.onsubmit=async event=>{event.preventDefault();if(!credentials||guard.button.disabled)return;guard.setBusy(true);status.textContent='Registrando respuesta…';try{const response=await portalRequest('/api/tracking',{method:'POST',body:JSON.stringify({...credentials,action:'quote-decision',id:q.id,version:q.version,name:form.elements.name.value,decision:form.elements.decision.value,note:form.elements.note.value,consent:form.elements.consent.checked,antispam:guard.guard.payload()})});paint(response);result.focus({preventScroll:true});result.scrollIntoView({block:'start',behavior:'instant'});replyStatus.textContent='Respuesta registrada. Revisa el siguiente paso en el resumen.';}catch(error){status.textContent=error.message;await guard.renew();guard.setBusy(false);}};
   }
  }
  async function prepareConversation(data){if(data.contactRequired||data.quoteContactRequired)await verifyGuard.renew();if(data.conversationAvailable)await replyGuard.renew();}

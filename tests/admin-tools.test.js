@@ -73,6 +73,43 @@ test('quotes are private until contact verification; mail failure keeps a publis
  }finally{await pg.close();}
 });
 
+test('verified payments belong to an accepted proposal and are recorded once by an authenticated admin',async()=>{
+ const {pg,db,entry}=await fixture();try{
+  const migration=await readFile(new URL('../database/portal-payment-confirmation.sql',import.meta.url),'utf8');
+  await pg.exec(migration);
+  await pg.exec(migration);
+  const e=await entry(),draft=await db.saveQuote(e.reference,data());
+  const admin=makeAdminHandler({env,store:db}),tracking=makeTrackingHandler({env,store:db});
+  const action={action:'quote-confirm-payment',reference:e.reference};
+  const payload={id:draft.id,version:draft.version,...actor};
+  assert.equal((await call(admin,'POST',action,payload,false)).code,401);
+  assert.equal((await call(admin,'POST',action,payload,true)).code,409);
+  const {quote:sent}=await db.sendQuote(e.reference,payload);
+  const accepted=await db.decideQuote(e.reference,{id:sent.id,version:sent.version,decision:'accept',name:'Cliente',note:''});
+  assert.equal(accepted.paid_at,null);
+  assert.equal((await call(admin,'POST',action,{...payload,version:accepted.version-1},true)).code,409);
+  const request={...payload,version:accepted.version};
+  const payment=await call(admin,'POST',action,request,true);
+  assert.equal(payment.code,200);
+  assert.ok(payment.data.quote.paid_at);
+  assert.equal(payment.data.quote.status,'accepted');
+  const retry=await call(admin,'POST',action,request,true);
+  assert.equal(retry.data.quote.paid_at,payment.data.quote.paid_at);
+  assert.equal((await db.messages(e.reference)).filter(m=>m.visibility==='internal'&&m.body.includes('Pago verificado')).length,1);
+
+  const lookup={reference:e.reference,action:'lookup'};
+  const unverified=await call(tracking,'POST',{}, {...lookup,antispam:await proof(tracking)});
+  assert.deepEqual(unverified.data.quotes,[]);
+  const verified=await call(tracking,'POST',{}, {...lookup,contact:e.email,antispam:await proof(tracking)});
+  const publicPaymentTime=new Date(verified.data.quotes[0].paid_at).getTime();
+  assert.ok(Math.abs(publicPaymentTime-Date.parse(payment.data.quote.paid_at))<1000);
+  assert.ok(!verified.data.messages.some(m=>m.body.includes('Pago verificado')));
+  await pg.exec('set role anon');
+  await assert.rejects(pg.query("select public.portal_confirm_quote_payment($1,$2,$3,'Anon','Rol')",[e.reference,draft.id,accepted.version]));
+  await pg.exec('reset role');
+ }finally{await pg.close();}
+});
+
 test('new order totals use the published server catalog and stale browser versions cannot create orders',async()=>{
  const {pg,db}=await fixture();try{
   const content=normalizeContent(defaultContent());content.services['desarrollo-web'].plans.basico.price=180;await db.publishContent(0,content);let mail;

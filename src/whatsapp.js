@@ -3,6 +3,9 @@ import {orderPhone} from './phone.js';
 import {projectBriefContent} from './brief-schema.js';
 export const officialWhatsApp={number:'50760913544',display:'+507 6091-3544'};
 export function whatsappUrl(message){return 'https://wa.me/'+officialWhatsApp.number+'?text='+encodeURIComponent(message);}
+export function requestWhatsApp(reference){
+ return whatsappUrl('Hola, equipo de Jey Cee. Quisiera consultar el estado y los próximos pasos de mi solicitud '+reference+'.');
+}
 export function quoteWhatsApp(service='',tier=''){
  return whatsappUrl(`Hola, equipo de Jey Cee. Quisiera una cotización gratis${service?' de '+service:''}${tier?' para el plan '+tier:''}.\n\nMe gustaría confirmar el alcance, el calendario y el importe final.\n\nMi idea: `);
 }

@@ -6,7 +6,7 @@ import {serviceSeo} from './service-seo.js';
 import {guides} from './resources.js';
 export const site={origin:'https://www.jeycee.shop',name:'Jey Cee',phone:'+507 6091-3544',email:'business@jeycee.shop',image:'/social-preview.jpg'};
 const pages={
- '/portafolio':{title:'Portafolio de diseño web y branding en Panamá | Jey Cee',description:'Explora conceptos de diseño web, branding, packaging y experiencias digitales de Jey Cee. Cuatro marcas ficticias con objetivos, propuesta visual y resultados del concepto.',label:'Portafolio',type:'CollectionPage'},
+ '/portafolio':{title:'Portafolio de diseño web y branding en Panamá | Jey Cee',description:'Conoce proyectos publicados y conceptos de Jey Cee en Panamá. Explora comercio electrónico, desarrollo web, identidad visual y experiencias digitales.',label:'Portafolio',type:'CollectionPage'},
  '/':{title:'Agencia digital en Panamá: diseño y desarrollo web | Jey Cee',description:'Jey Cee: agencia digital en Panamá de diseño gráfico, desarrollo web, branding y marketing. Planes por servicio y cotización gratis para tu negocio.',label:'Inicio'},
  '/servicios':{title:'Servicios de agencia digital en Panamá | Jey Cee',description:'Explora 21 servicios de diseño, desarrollo web y marketing digital en Panamá. Compara alcances, revisa planes y solicita una cotización gratuita.',label:'Servicios',type:'CollectionPage'},
  '/planes':{title:'Planes de diseño, web y marketing en Panamá | Jey Cee',description:'Compara planes Básico, Pro, VIP y Business por servicio. Precios base en USD, alcances claros y cotización gratis para tu negocio en Panamá.',label:'Planes premium'},
@@ -39,11 +39,11 @@ const cleanPath=path=>('/'+String(path||'').split(/[?#]/)[0].replace(/^\/+|\/+$/
 export function seoFor(rawPath='/'){
  const path=cleanPath(rawPath),service=services.find(s=>path==='/servicios/'+s.slug),guide=guides.find(g=>path==='/recursos/'+g.slug),project=projectForPath(path);let data=pages[path];
  if(service){const local=serviceSeo[service.slug];data={title:managedContent?.services[service.slug].seoTitle||local.title,description:managedContent?.services[service.slug].seoDescription||local.description,questions:local.questions,label:service.name,service};}
- if(project)data={title:project.name+': proyecto conceptual de diseño | Jey Cee',description:project.seoDescription,label:project.name,project};
+ if(project)data={title:project.name+(project.liveUrl?' · Tienda en línea en Panamá | Jey Cee':': proyecto conceptual de diseño | Jey Cee'),description:project.seoDescription,label:project.name,project};
  if(guide)data={title:guideTitles[guide.slug],description:guide.description,label:guide.title,guide,type:'Article'};
  if(privatePages[path])data={title:privatePages[path][0],description:privatePages[path][1],label:privatePages[path][0].split(' | ')[0],noindex:true};
  const found=!!data;if(!found)data={title:'Página no encontrada | Jey Cee',description:'Este enlace no está disponible. Explora los servicios de Jey Cee en Panamá.',label:'Página no encontrada',noindex:true};
- return {...data,path,found,url:site.origin+(path==='/'?'/':path),robots:data.noindex?'noindex, follow':'index, follow, max-image-preview:large',image:site.origin+(project?'/portfolio/'+project.image+'.jpg':path==='/portafolio'?'/portfolio/marea.jpg':site.image),imageWidth:project||path==='/portafolio'?1536:1200,imageHeight:project||path==='/portafolio'?1024:675,imageAlt:project?.alt||(path==='/portafolio'?projects[0].alt:'Escultura abstracta de la identidad visual de Jey Cee')};
+ return {...data,path,found,url:site.origin+(path==='/'?'/':path),robots:data.noindex?'noindex, follow':'index, follow, max-image-preview:large',image:site.origin+(project?'/portfolio/'+project.image+'.jpg':path==='/portafolio'?'/portfolio/'+projects[0].image+'.jpg':site.image),imageWidth:project||path==='/portafolio'?1536:1200,imageHeight:project||path==='/portafolio'?1024:675,imageAlt:project?.alt||(path==='/portafolio'?projects[0].alt:'Escultura abstracta de la identidad visual de Jey Cee')};
 }
 export function breadcrumbsFor(path){const meta=seoFor(path);if(meta.path==='/')return [];const list=[{name:'Inicio',path:'/'}];if(meta.service)list.push({name:'Servicios',path:'/servicios'});if(meta.project)list.push({name:'Portafolio',path:'/portafolio'});if(meta.guide)list.push({name:'Recursos',path:'/recursos'});list.push({name:meta.label,path:meta.path});return list;}
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -57,8 +57,14 @@ export function structuredData(path){
  const crumbs=breadcrumbsFor(path);if(crumbs.length)graph.push({'@type':'BreadcrumbList','@id':meta.url+'#breadcrumbs',itemListElement:crumbs.map((c,i)=>({'@type':'ListItem',position:i+1,name:c.name,item:site.origin+c.path}))});
  if(meta.service){graph.push({'@type':'Service','@id':meta.url+'#service',name:meta.service.name+' en Panamá',serviceType:meta.service.name,description:meta.description,url:meta.url,provider:{'@id':organizationId},areaServed:{'@type':'Country',name:'Panamá',identifier:'PA'},availableChannel:{'@type':'ServiceChannel',serviceUrl:site.origin+'/contacto'}});graph.push({'@type':'FAQPage','@id':meta.url+'#faq',isPartOf:{'@id':pageId},mainEntity:meta.questions.map(([q,a])=>({'@type':'Question',name:q,acceptedAnswer:{'@type':'Answer',text:a}}))});}
  if(meta.path==='/servicios')graph.push({'@type':'ItemList','@id':meta.url+'#catalog',name:'Servicios de Jey Cee en Panamá',itemListElement:services.map((s,i)=>({'@type':'ListItem',position:i+1,name:s.name,url:site.origin+'/servicios/'+s.slug}))});
- if(meta.path==='/portafolio')graph.push({'@type':'ItemList','@id':meta.url+'#projects',name:'Proyectos conceptuales de Jey Cee',description:'Colección de marcas ficticias y ejemplos de dirección creativa, sin resultados comerciales medidos.',itemListElement:projects.map((p,i)=>({'@type':'ListItem',position:i+1,name:p.name+' · Proyecto conceptual',url:site.origin+projectPath(p)}))});
- if(meta.project)graph.push({'@type':'CreativeWork','@id':meta.url+'#concept',name:meta.project.name+' · Proyecto conceptual',description:meta.description,creativeWorkStatus:'Conceptual',genre:'Ejemplo de diseño para una marca ficticia',inLanguage:'es-PA',creator:{'@id':organizationId},mainEntityOfPage:{'@id':pageId},image:meta.image});
+ if(meta.path==='/portafolio')graph.push({'@type':'ItemList','@id':meta.url+'#projects',name:'Portafolio de Jey Cee',description:'Proyectos publicados y exploraciones creativas de Jey Cee.',itemListElement:projects.map((p,i)=>({'@type':'ListItem',position:i+1,name:p.name+(p.liveUrl?' · Tienda en línea':' · Proyecto conceptual'),url:site.origin+projectPath(p)}))});
+ if(meta.project?.liveUrl)graph.push({
+  '@type':'CreativeWork','@id':meta.url+'#case-study',name:meta.project.name+' · Tienda en línea',
+  description:meta.description,genre:'Caso de desarrollo web para comercio electrónico',
+  inLanguage:'es-PA',creator:{'@id':organizationId},mainEntityOfPage:{'@id':pageId},
+  image:meta.image,subjectOf:{'@type':'WebSite',name:meta.project.name,url:meta.project.liveUrl}
+ });
+ else if(meta.project)graph.push({'@type':'CreativeWork','@id':meta.url+'#concept',name:meta.project.name+' · Proyecto conceptual',description:meta.description,creativeWorkStatus:'Conceptual',genre:'Ejemplo de diseño para una marca ficticia',inLanguage:'es-PA',creator:{'@id':organizationId},mainEntityOfPage:{'@id':pageId},image:meta.image});
  if(meta.guide)graph.push({'@type':'Article','@id':meta.url+'#article',headline:meta.guide.title,description:meta.description,inLanguage:'es-PA',mainEntityOfPage:{'@id':pageId},author:{'@id':organizationId},publisher:{'@id':organizationId},image:meta.image});
  return {'@context':'https://schema.org','@graph':graph};
 }

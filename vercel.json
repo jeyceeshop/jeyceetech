@@ -137,6 +137,10 @@
       "destination": "/api/site?route=%2Frecursos%2Fmarketing-digital-para-pymes-panama"
     },
     {
+      "source": "/portafolio/proyectos-alheir",
+      "destination": "/api/site?route=%2Fportafolio%2Fproyectos-alheir"
+    },
+    {
       "source": "/portafolio/marea-estudio",
       "destination": "/api/site?route=%2Fportafolio%2Fmarea-estudio"
     },

@@ -3,13 +3,23 @@ import {promisify} from 'node:util';
 import {staffPermissions} from '../src/staff-permissions.js';
 
 const derive = promisify(scrypt);
-const ownerPinPattern = /^\d{6}$/;
-const generatedPinPattern = /^\d{8}$/;
+const pinPattern = /^\d{6}$/;
+const legacyPinPattern = /^\d{8}$/;
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
-const commonOwnerPins = new Set(['000001','000007','100000','101010','112233','121212','123123','123321','159753','258025','654321']);
+const commonPins = new Set(['000001','000007','100000','101010','112233','121212','123123','123321','159753','258025','654321']);
 
 export function staffError(message, status = 400) {
  return Object.assign(Error(message), {status});
+}
+
+function predictablePin(pin) {
+ return /^(\d)\1{5}$/.test(pin) || '0123456789012345'.includes(pin) || '9876543210987654'.includes(pin) || commonPins.has(pin);
+}
+
+function validateChosenPin(pin, confirmation) {
+ if (typeof pin !== 'string' || !pinPattern.test(pin)) throw staffError('Elige un PIN de exactamente 6 dígitos.');
+ if (pin !== confirmation) throw staffError('Los dos PIN deben coincidir.');
+ if (predictablePin(pin)) throw staffError('Elige un PIN menos predecible. Evita números repetidos y secuencias.');
 }
 
 function profileFields(data) {
@@ -59,7 +69,7 @@ async function validPin(pin, stored, env) {
 }
 
 async function legacyMatches(db, pin, env, includeInactive = false) {
- const candidates = await db.legacyPins(pin.length === 6, includeInactive);
+ const candidates = await db.legacyPins(includeInactive);
  const matches = [];
  for (const candidate of candidates) {
   if (await validPin(pin, candidate.pin_hash, env)) matches.push(candidate);
@@ -75,10 +85,7 @@ function newSession(env) {
 export async function activateOwner(db, data, env) {
  const identity = profileFields(data);
  const {pin,confirmPin} = data;
- if (typeof pin !== 'string' || !ownerPinPattern.test(pin)) throw staffError('Elige un PIN de exactamente 6 dígitos.');
- if (pin !== confirmPin) throw staffError('Los dos PIN deben coincidir.');
- const weak = /^(\d)\1{5}$/.test(pin) || '0123456789012345'.includes(pin) || '9876543210987654'.includes(pin);
- if (weak || commonOwnerPins.has(pin)) throw staffError('Elige un PIN menos predecible. Evita números repetidos y secuencias.');
+ validateChosenPin(pin,confirmPin);
  const key = typeof data.setupKey === 'string' ? data.setupKey.trim().toLowerCase() : '';
  const invalidKey = () => staffError('La clave de activación es incorrecta o venció. Genera una desde el SQL Editor de Supabase.', 401);
  if (!uuid.test(key)) throw invalidKey();
@@ -95,11 +102,11 @@ export async function activateOwner(db, data, env) {
 
 export async function staffLogin(db, data, env, ip) {
  const {pin} = data;
- const longPin = typeof pin === 'string' && generatedPinPattern.test(pin);
+ const longPin = typeof pin === 'string' && legacyPinPattern.test(pin);
  const group = longPin ? 'long' : 'short';
- await db.limit('staff-pin-' + group + '-ip', ip, longPin ? 20 : 5, 900);
+ await db.limit('staff-pin-' + group + '-ip', ip, longPin ? 20 : 10, 900);
  const invalid = () => staffError('PIN incorrecto o cuenta desactivada.', 401);
- if (typeof pin !== 'string' || (!longPin && !ownerPinPattern.test(pin))) throw invalid();
+ if (typeof pin !== 'string' || (!longPin && !pinPattern.test(pin))) throw invalid();
  await db.limit('staff-pin-global', group, longPin ? 100 : 15, 900);
 
  const lookup = pinLookup(pin, env);
@@ -132,12 +139,21 @@ export async function changeStaff(db, token, action, data, env) {
   ...(action === 'staff-toggle' ? {active: data.active === true} : {})
  };
 
+ const assignsPin=isNew||reset;
+ const {pin:chosenPin='',confirmPin=''}=data;
+ const custom=assignsPin&&(chosenPin!==''||confirmPin!=='');
+ if(custom)validateChosenPin(chosenPin,confirmPin);
+
  for (let attempt = 0; attempt < 5; attempt++) {
-  const pin = isNew || reset ? String(randomInt(100_000_000)).padStart(8,'0') : null;
-  if (pin && (await legacyMatches(db,pin,env,true)).length) continue;
-  const credential = pin ? await newCredential(pin,env) : {};
-  const result = await db.changeStaff(token, action, {...changes,...credential});
-  if (result?.pin_conflict) continue;
+  const pin=assignsPin?(custom?chosenPin:String(randomInt(1_000_000)).padStart(6,'0')):null;
+  if(pin&&!custom&&predictablePin(pin))continue;
+  const legacyConflict=pin&&(await legacyMatches(db,pin,env,true)).length>0;
+  const credential=pin&&!legacyConflict?await newCredential(pin,env):{};
+  const result=legacyConflict?{pin_conflict:true}:await db.changeStaff(token,action,{...changes,...credential});
+  if(result?.pin_conflict){
+   if(custom)throw staffError('Ese PIN ya está asignado. Elige otro.',409);
+   continue;
+  }
   if (result?.forbidden) throw staffError('Tu cuenta no tiene acceso a esta opción.', 403);
   if (result?.conflict) throw staffError('La cuenta cambió. Recarga la lista.', 409);
   if (!result) throw staffError('No encontramos esa cuenta del equipo.', 404);

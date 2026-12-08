@@ -24,6 +24,15 @@ const identityFields=account=>`
  <label>Nombre completo<input name="name" autocomplete="off" required minlength="2" maxlength="80" value="${esc(account?.name)}"></label>
  <label>Cargo o departamento<input name="title" autocomplete="off" required minlength="2" maxlength="100" value="${esc(account?.title)}"></label>`;
 
+function pinFields(label,{required=false}={}) {
+ const attributes=`type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{6}" maxlength="6" ${required?'required':''}`;
+ return `<div class="form-row">
+  <label>${label}<input name="pin" ${attributes}></label>
+  <label>Confirmar PIN<input name="confirmPin" ${attributes}></label>
+ </div>
+ ${required?'':'<p class="form-note">Deja ambos campos vacíos para generar un PIN de 6 dígitos automáticamente.</p>'}`;
+}
+
 function bindForm(container, work) {
  const form=container.querySelector('form');
  const status=container.querySelector('[role=status]');
@@ -44,10 +53,7 @@ export function initStaffSetup(panel,request,onActivated,pinOnly) {
   <p>Configura la cuenta del jefe para administrar los accesos mediante PIN.</p></div></div>
   ${pinOnly?`<div data-owner-flow><form data-portal-form>
    ${identityFields()}
-   <div class="form-row">
-    <label>PIN personal de 6 dígitos<input name="pin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{6}" maxlength="6" required></label>
-    <label>Confirma tu PIN<input name="confirmPin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{6}" maxlength="6" required></label>
-   </div>
+   ${pinFields('PIN personal de 6 dígitos',{required:true})}
    <p class="form-note">Para tu PIN personal, elige una combinación que sea difícil de adivinar.</p>
    <label>Confirma la contraseña actual<input name="password" type="password" required maxlength="1024" autocomplete="current-password"></label>
    <label>Clave de activación de Supabase<input name="setupKey" type="password" required maxlength="48" autocomplete="off"></label>
@@ -103,13 +109,14 @@ export function initStaffPanel(panel,request) {
   openEditor(`<form data-portal-form>
    <h2 id="staff-dialog-title">${account?'Editar cuenta':'Nueva cuenta'}</h2>
    ${identityFields(account)}
+   ${account?'':pinFields('PIN de 6 dígitos')}
    <fieldset class="staff-permissions"><legend>Permisos</legend>
     ${Object.entries(staffPermissions).map(([id,label])=>`
      <label class="portal-check"><input type="checkbox" name="permissions" value="${id}" ${grants.includes(id)?'checked':''}> ${label}</label>`).join('')}
    </fieldset>
    <p class="form-note">Propuestas incluye Solicitudes. Confirmar pagos incluye Propuestas.</p>
    <p role="status"></p>
-   <div class="admin-signature-actions"><button type="submit" class="button light">${account?'Guardar cambios':'Crear y generar PIN'}</button>${closeButton('Cancelar')}</div>
+   <div class="admin-signature-actions"><button type="submit" class="button light">${account?'Guardar cambios':'Crear cuenta'}</button>${closeButton('Cancelar')}</div>
   </form>`);
   bindForm(editor,async(data,form)=>{
    const permissions=new FormData(form).getAll('permissions');
@@ -125,12 +132,13 @@ export function initStaffPanel(panel,request) {
   const label=reset?'Renovar PIN':account.active?'Desactivar cuenta':'Reactivar cuenta';
   openEditor(`<form data-portal-form><h2 id="staff-dialog-title">${label}</h2>
    <p>${esc(account.name)} · ${esc(account.title)}</p>
-   <p>${reset?'Se generará un PIN nuevo y se cerrarán las sesiones activas.':account.active?'La cuenta perderá acceso al portal y se cerrarán sus sesiones.':'La cuenta podrá volver a entrar con su PIN vigente.'}</p>
+   <p>${reset?'Al guardar el nuevo PIN se cerrarán las sesiones activas.':account.active?'La cuenta perderá acceso al portal y se cerrarán sus sesiones.':'La cuenta podrá volver a entrar con su PIN vigente.'}</p>
+   ${reset?pinFields('Nuevo PIN de 6 dígitos'):''}
    <p role="status"></p>
    <div class="admin-signature-actions"><button type="submit" class="button light">${label}</button>${closeButton('Cancelar')}</div>
   </form>`);
-  bindForm(editor,async()=>{
-   const result=await request(action,{},{id:account.id,version:account.version,active:!account.active});
+  bindForm(editor,async data=>{
+   const result=await request(action,{},{...data,id:account.id,version:account.version,active:!account.active});
    if(result.pin)showPin(result);
    else dialog.close();
    await load();

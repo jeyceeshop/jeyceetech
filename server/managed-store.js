@@ -21,7 +21,7 @@ export function staffStore({request,rpc}) {
  return {
   staffAccess: token => rpc('portal_staff_access', {p_token: token}),
   staffPinCredential: lookup => rpc('portal_staff_pin_credential', {p_lookup: lookup}),
-  legacyPins: (ownerOnly, includeInactive) => rpc('portal_staff_legacy_pins', {p_owner_only: ownerOnly, p_include_inactive: includeInactive}),
+  legacyPins: includeInactive => rpc('portal_staff_legacy_pins', {p_owner_only: false, p_include_inactive: includeInactive}),
   openStaffSession: (id, version, token, lookup) => rpc('portal_staff_open_pin', {p_id: id, p_version: version, p_token: token, p_lookup: lookup}),
   closeStaffSession: token => rpc('portal_staff_close', {p_token: token}),
   createOwner: owner => rpc('portal_staff_bootstrap', {p_owner: owner}),

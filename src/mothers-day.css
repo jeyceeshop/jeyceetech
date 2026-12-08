@@ -1,0 +1,143 @@
+html:has(.mothers-day-dialog[open]) {
+  overflow: hidden;
+}
+
+.mothers-day-dialog {
+  width: min(720px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 1px solid #805543;
+  border-radius: 10px;
+  background: #271913;
+  color: #fff2ea;
+  box-shadow: 0 24px 90px #100805c9;
+}
+
+.mothers-day-dialog::backdrop { background: #140d0bc9; }
+
+.mothers-day-card {
+  display: grid;
+  grid-template-columns: 1.16fr 1fr;
+  position: relative;
+  isolation: isolate;
+}
+
+.mothers-day-copy {
+  position: relative;
+  z-index: 1;
+  padding: clamp(32px, 5vw, 55px);
+}
+
+.mothers-day-dialog .mothers-day-date {
+  margin: 0 0 20px;
+  color: #efba9e;
+  font: 700 11px/1.5 'Manrope', sans-serif;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+.mothers-day-dialog h2 {
+  margin: 0 0 22px;
+  color: #fff2ea;
+  font: 600 clamp(32px, 5vw, 51px)/1.04 'Manrope', sans-serif;
+  letter-spacing: -.045em;
+}
+
+.mothers-day-dialog h2 em {
+  display: block;
+  margin-top: 7px;
+  color: #f6bd9c;
+  font: italic 1.08em/1.06 Georgia, serif;
+  letter-spacing: -.05em;
+}
+
+.mothers-day-dialog #mothers-day-message {
+  margin: 0 0 22px;
+  color: #ead2c5;
+  max-width: 28ch;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.mothers-day-signature {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #ead2c5;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.mothers-day-signature img {
+  width: 23px;
+  height: auto;
+  filter: invert(1);
+}
+
+.mothers-day-signature strong {
+  color: #fff2ea;
+  letter-spacing: .05em;
+}
+
+.mothers-day-art {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 47%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  background: #271913;
+}
+
+.mothers-day-card::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 51%;
+  background: linear-gradient(90deg, #271913, transparent 36%);
+  pointer-events: none;
+}
+
+.mothers-day-close {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #c79074;
+  border-radius: 50%;
+  background: #24160fed;
+  color: #fff2ea;
+  font-size: 27px;
+  line-height: 1;
+}
+
+.mothers-day-close:hover { background: #4d2e21; }
+.mothers-day-close:focus-visible { outline-offset: 3px; }
+
+@media (max-width: 600px) {
+  .mothers-day-card { display: flex; flex-direction: column; }
+
+  .mothers-day-art {
+    position: static;
+    order: -1;
+    width: 100%;
+    height: clamp(125px, 29dvh, 235px);
+    object-position: 50% 45%;
+  }
+
+  .mothers-day-card::after {
+    inset: 0 0 auto;
+    height: clamp(125px, 29dvh, 235px);
+    background: linear-gradient(0deg, #271913, transparent 32%);
+  }
+
+  .mothers-day-copy { padding: 8px 24px 25px; }
+  .mothers-day-dialog .mothers-day-date { margin-bottom: 12px; }
+  .mothers-day-dialog h2 { margin-bottom: 16px; }
+  .mothers-day-dialog #mothers-day-message { margin-bottom: 16px; }
+}

@@ -5,7 +5,8 @@ import {initializeContent} from './content.js';
 import {initBrief} from './brief.js';
 import './brief-fields.css';
 import './seo.css';
-import {applySeo,breadcrumbHtml} from './seo.js';
+import {applySeo,breadcrumbHtml,indexablePaths} from './seo.js';
+import {initMothersDayGreeting} from './mothers-day.js';
 import {navigationHtml,footerDirectoryHtml} from './site-layout.js';
 import './support.css';
 import './home-sections.css';
@@ -32,6 +33,7 @@ if(path!=='/'){const page=renderPage(path);main.className='inner-page section';m
  main.innerHTML=renderHome();
 }
 applySeo(path);
+if(indexablePaths.includes(path))initMothersDayGreeting();
 const footerDirectory=document.querySelector('.footer-directory');if(footerDirectory)footerDirectory.outerHTML=footerDirectoryHtml();else document.querySelector('footer').insertAdjacentHTML('afterbegin',footerDirectoryHtml());
 document.querySelectorAll('form:not(#request-form):not(#checkout-form):not([data-portal-form])').forEach(form=>installAntiSpam(form));
 initContact();

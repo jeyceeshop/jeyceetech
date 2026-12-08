@@ -23,6 +23,10 @@
   animation: christmas-flurry var(--flake-time) ease-out var(--flake-delay) both;
 }
 
+body:has(.mothers-day-dialog[open]) .christmas-snow span {
+  animation-play-state: paused;
+}
+
 @keyframes christmas-flurry {
   0% { transform: translate3d(0, -8px, 0); }
   16% { opacity: .68; }

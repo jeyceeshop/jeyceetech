@@ -1,6 +1,6 @@
 import './christmas.css';
 
-const startsAt = Date.parse('2026-12-09T00:00:00-05:00');
+const startsAt = Date.parse('2026-12-08T00:00:00-05:00');
 const endsAt = Date.parse('2026-12-26T00:00:00-05:00');
 
 function decorateHome(hero) {

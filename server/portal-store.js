@@ -35,6 +35,10 @@ export function makePortalStore(env=process.env,fetcher=fetch){
    try{
     const detail=await response.json();
     if(typeof detail?.code==='string'&&/^[A-Z0-9]{5,10}$/.test(detail.code))error.storageCode=detail.code;
+    if(operation==='portal_staff_bootstrap'&&detail?.code==='21000'){
+     const phase=/^staff-activation:(clave|cuenta|sesion|actividad|perfil)$/.exec(detail.details);
+     if(phase)error.storagePhase=phase[1].toUpperCase();
+    }
     error.portalNumberingMissing=detail.code==='PGRST202'&&String(detail.message).includes('portal_create_numbered_entry');
     error.portalSchemaOutdated=(detail.code==='23514'&&String(detail.message).includes('portal_entries_reference_check'))||(detail.code==='23502'&&String(detail.message).includes('tracking_hash'));
     if(['PGRST202','PGRST205','42P01','42883'].includes(detail.code)){

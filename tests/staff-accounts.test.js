@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {makeAdminHandler} from '../server/admin.js';
 import {staffStore} from '../server/managed-store.js';
@@ -15,6 +15,7 @@ test('individual portal accounts enforce identity, permissions, audit and sessio
   const migration=await readFile(new URL('../database/portal-staff-accounts.sql',import.meta.url),'utf8');
   await pg.exec(migration);
   const [{rows:[{clave_de_activacion:setupKey}]}]= (await pg.exec(migration)).slice(-1);
+  await pg.exec(await readFile(new URL('../database/portal-staff-activation-fix.sql',import.meta.url),'utf8'));
   Object.assign(db,staffStore({rpc,request}));
   const handler=makeAdminHandler({env,store:db,notifier:async()=> 'not_requested'});
   const call=async(action,{method='GET',cookie='',body,query={},ip='203.0.113.2'}={})=>{
@@ -50,6 +51,23 @@ test('individual portal accounts enforce identity, permissions, audit and sessio
   assert.match(failed.data.reference,/^GUARDADO-23514-[A-F0-9]{8}$/);
   assert.ok(!JSON.stringify(failed.data).includes('fixture database details'));
   assert.equal((await call('session',{cookie:legacy})).data.mode,'legacy');
+  const setupHash=createHash('sha256').update(setupKey).digest('hex');
+  await pg.exec(`
+   create function public.fixture_activation_failure() returns trigger language plpgsql as $$
+   begin
+    perform (select value from (values (1),(2)) as fixture(value));
+    return new;
+   end $$;
+   create trigger fixture_activation_failure before insert on public.portal_staff_sessions
+    for each row execute function public.fixture_activation_failure();
+  `);
+  await assert.rejects(rpc('portal_staff_bootstrap',{p_owner:{
+   id:randomUUID(),name:'Prueba',title:'Dirección',pin:'a'.repeat(32)+'.'+'b'.repeat(64),
+   lookup:'c'.repeat(64),hash:'d'.repeat(64),setupHash
+  }}),error=>error.code==='21000'&&error.detail==='staff-activation:sesion');
+  assert.deepEqual(await db.staffAccess(null),{pin_only:true,configured:false,profile:null});
+  assert.equal((await pg.query('select public.portal_staff_verify_setup_key($1) as valid',[setupHash])).rows[0].valid,true);
+  await pg.exec('drop trigger fixture_activation_failure on public.portal_staff_sessions;');
   const activated=await post('staff-setup-finish',{...ownerSetup,pin:ownerPin,confirmPin:ownerPin},legacy);
   assert.equal(activated.code,200,JSON.stringify(activated.data));
   const owner=activated.cookie;

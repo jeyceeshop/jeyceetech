@@ -150,13 +150,16 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
   if(activating&&status>=500&&!error.portalMessage){
    const operation=error.storageOperation||'activation';
    const stage=operation==='portal_allow_request'?'LIMITE':operation==='portal_staff_bootstrap'?'GUARDADO':'ACTIVACION';
-   const reference=[stage,error.storageCode,randomUUID().slice(0,8).toUpperCase()].filter(Boolean).join('-');
+   const reference=[stage,error.storagePhase,error.storageCode,randomUUID().slice(0,8).toUpperCase()].filter(Boolean).join('-');
    console.error('Falló la activación del portal', {
-    reference,operation,status:error.storageStatus,
+    reference,operation,phase:error.storagePhase,status:error.storageStatus,
     code:error.storageCode||error.code||error.name
    });
-   return send(status,{code:'STAFF_ACTIVATION_UNAVAILABLE',reference,
-    error:'No pudimos confirmar la activación. Vuelve a intentarlo. Si sigue fallando, comparte la referencia '+reference+'.'});
+   const needsUpdate=operation==='portal_staff_bootstrap'&&error.storageCode==='21000'&&!error.storagePhase;
+   const message=needsUpdate
+    ?'Aplica database/portal-staff-activation-fix.sql en Supabase y vuelve a intentar la activación.'
+    :'No pudimos confirmar la activación. Si sigue fallando, comparte la referencia.';
+   return send(status,{code:'STAFF_ACTIVATION_UNAVAILABLE',reference,error:message+' Referencia '+reference+'.'});
   }
   return send(status,{...(error.portalCode?{code:error.portalCode}:{}),
    error:error.portalMessage||(status!==503?error.message:'No pudimos completar la operación. Revisa la configuración del portal e inténtalo de nuevo.')});

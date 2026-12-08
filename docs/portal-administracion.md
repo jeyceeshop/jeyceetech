@@ -34,6 +34,8 @@ Haz **Redeploy** para que Vercel aplique las variables. El repositorio mantiene 
 3. En **Equipo → Cuentas**, crea cada cuenta con nombre, cargo o departamento y permisos. El portal genera un PIN de ocho dígitos y lo muestra al crear o renovar la cuenta. Compártelo directamente con la persona.
 4. Usa **Equipo → Actividad** para revisar quién gestionó solicitudes, propuestas y tareas, publicó contenido o modificó accesos. El portal firma con el perfil asociado al PIN. Renovar un PIN o desactivar una cuenta cierra sus sesiones.
 
+Si una instalación existente muestra una referencia `GUARDADO-21000` al activar la cuenta del jefe, ejecuta [el ajuste de activación](../database/portal-staff-activation-fix.sql) en Supabase → SQL Editor y vuelve a enviar el formulario. El ajuste conserva la clave de activación vigente y las cuentas existentes.
+
 La contraseña anterior sigue operativa hasta completar el paso 2. Después, el portal la reserva para una recuperación iniciada desde Supabase. Conserva `ADMIN_PASSWORD` y `ADMIN_SESSION_SECRET` en Vercel como secretos. Si necesitas recuperar la cuenta del jefe por pérdida del PIN, primero asigna una nueva contraseña de recuperación en Vercel y despliega. Luego, en el SQL Editor del proyecto, desactiva la cuenta anterior y revoca las sesiones en una sola transacción:
 
 ```sql

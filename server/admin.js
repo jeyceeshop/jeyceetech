@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import {readAgenda,saveAgendaTask} from './agenda.js';
 import {publishedContent} from './content.js';
 import {contentPatch,resolveContent} from '../src/content-schema.js';
@@ -37,6 +38,7 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
  const issues=[...portalConfigurationIssues(env),...adminConfigurationIssues(env)];
  if(issues.length)return send(503,{configured:false,code:'PORTAL_CONFIGURATION_REQUIRED',issues,error:'Falta completar la configuración:\n'+issues.map(issue=>'• '+issue.message).join('\n')+'\nCorrige estas variables en Vercel → Production y haz Redeploy.'});
  const base=store||makePortalStore(env);
+ let activating=false;
  try{
   const token=adminToken(req), hash=token?sessionHash(token,env):null;
   const {installed,configured,profile,pin_only:pinOnly}=await accessState(base,hash);
@@ -68,6 +70,7 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
    if(!legacy||!installed)return send(403,{error:'La activación inicial del equipo no está disponible.'});
    if(!pinOnly)return send(503,{error:pinSetupMessage});
    const data=readJson(req);
+   activating=true;
    await base.limit('staff-setup-ip',requestIp(req),8,900);
    await base.limit('staff-setup-global','all',15,900);
    if(!passwordMatches(data.password,env))return send(401,{error:'Contraseña incorrecta.'});
@@ -134,5 +137,28 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
    try{notification=await notifier(entry,text,{env,trackingUrl:link,staffName:payload.staffName,staffRole:payload.staffRole});}catch{notification='failed';}
   }
   return send(200,{entry:adminEntry(entry),notification});
- }catch(error){if(error.portalCode==='PORTAL_DATABASE_SETUP_REQUIRED'&&['agenda','task-save'].includes(action))error.portalMessage='Habilita la agenda ejecutando database/portal-agenda.sql en Supabase → SQL Editor.';if(error.portalCode==='PORTAL_DATABASE_SETUP_REQUIRED'&&(action.startsWith('quote')||action.startsWith('content')))error.portalMessage=action==='quote-confirm-payment'?'Habilita la confirmación de pagos ejecutando database/portal-payment-confirmation.sql en Supabase → SQL Editor.':'Activa las nuevas funciones ejecutando el archivo completo database/admin-proposals-content.sql en Supabase → SQL Editor.';if(error.retryAfter)res.setHeader('Retry-After',String(error.retryAfter));return send(error.status||503,{...(error.portalCode?{code:error.portalCode}:{}),error:error.portalMessage||(error.status&&error.status!==503?error.message:'No pudimos completar la operación. Revisa la configuración del portal e inténtalo de nuevo.')});}
+ }catch(error){
+  if(error.portalCode==='PORTAL_DATABASE_SETUP_REQUIRED'){
+   if(action==='staff-setup-finish'&&error.storageOperation?.startsWith('portal_staff_'))error.portalMessage=pinSetupMessage;
+   if(['agenda','task-save'].includes(action))error.portalMessage='Habilita la agenda ejecutando database/portal-agenda.sql en Supabase → SQL Editor.';
+   if(action.startsWith('quote')||action.startsWith('content'))error.portalMessage=action==='quote-confirm-payment'
+    ?'Habilita la confirmación de pagos ejecutando database/portal-payment-confirmation.sql en Supabase → SQL Editor.'
+    :'Activa las nuevas funciones ejecutando el archivo completo database/admin-proposals-content.sql en Supabase → SQL Editor.';
+  }
+  if(error.retryAfter)res.setHeader('Retry-After',String(error.retryAfter));
+  const status=error.status||503;
+  if(activating&&status>=500&&!error.portalMessage){
+   const operation=error.storageOperation||'activation';
+   const stage=operation==='portal_allow_request'?'LIMITE':operation==='portal_staff_bootstrap'?'GUARDADO':'ACTIVACION';
+   const reference=[stage,error.storageCode,randomUUID().slice(0,8).toUpperCase()].filter(Boolean).join('-');
+   console.error('Falló la activación del portal', {
+    reference,operation,status:error.storageStatus,
+    code:error.storageCode||error.code||error.name
+   });
+   return send(status,{code:'STAFF_ACTIVATION_UNAVAILABLE',reference,
+    error:'No pudimos confirmar la activación. Vuelve a intentarlo. Si sigue fallando, comparte la referencia '+reference+'.'});
+  }
+  return send(status,{...(error.portalCode?{code:error.portalCode}:{}),
+   error:error.portalMessage||(status!==503?error.message:'No pudimos completar la operación. Revisa la configuración del portal e inténtalo de nuevo.')});
+ }
 };}

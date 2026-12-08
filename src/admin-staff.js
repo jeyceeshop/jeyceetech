@@ -55,7 +55,19 @@ export function initStaffSetup(panel,request,onActivated,pinOnly) {
    <p role="status"></p>
    <button class="button light" type="submit">Activar mi cuenta</button>
   </form></div>`:'<p class="portal-warning">Vuelve a ejecutar la versión actual de database/portal-staff-accounts.sql en Supabase y recarga el portal.</p>'}`;
- if(pinOnly)bindForm(panel.querySelector('[data-owner-flow]'),async data=>onActivated(await request('staff-setup-finish',{},data)));
+ if(pinOnly)bindForm(panel.querySelector('[data-owner-flow]'),async data=>{
+  let session;
+  try{
+   session=await request('staff-setup-finish',{},data);
+  }catch(error){
+   if(error.status&&![401,409,503].includes(error.status))throw error;
+   const current=await request('session').catch(problem=>({mode:problem.mode}));
+   if(current.profile?.owner)session=current;
+   else if(current.mode==='pin')session=await request('login',{},{pin:data.pin}).catch(()=>{throw error;});
+   else throw error;
+  }
+  await onActivated(session);
+ });
 }
 
 export function initStaffPanel(panel,request) {

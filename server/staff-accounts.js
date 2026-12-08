@@ -80,15 +80,14 @@ export async function activateOwner(db, data, env) {
  const weak = /^(\d)\1{5}$/.test(pin) || '0123456789012345'.includes(pin) || '9876543210987654'.includes(pin);
  if (weak || commonOwnerPins.has(pin)) throw staffError('Elige un PIN menos predecible. Evita números repetidos y secuencias.');
  const key = typeof data.setupKey === 'string' ? data.setupKey.trim().toLowerCase() : '';
- const setupHash = uuid.test(key) ? createHash('sha256').update(key).digest('hex') : '';
- if (!setupHash || !await db.verifyStaffSetupKey(setupHash)) {
-  throw staffError('La clave de activación es incorrecta o venció. Genera una desde el SQL Editor de Supabase.', 401);
- }
- if ((await legacyMatches(db,pin,env,true)).length) throw staffError('Ese PIN ya está reservado. Elige otro.', 409);
+ const invalidKey = () => staffError('La clave de activación es incorrecta o venció. Genera una desde el SQL Editor de Supabase.', 401);
+ if (!uuid.test(key)) throw invalidKey();
 
+ // Supabase valida y consume la clave en la misma transacción que crea la cuenta.
+ const setupHash = createHash('sha256').update(key).digest('hex');
  const {token, hash} = newSession(env);
  const profile = await db.createOwner({...identity, id: randomUUID(), ...await newCredential(pin,env), hash, setupHash});
- if (profile?.setup_expired) throw staffError('La clave de activación venció. Genera otra en Supabase y vuelve a intentarlo.', 409);
+ if (profile?.setup_expired) throw invalidKey();
  if (profile?.pin_conflict) throw staffError('Ese PIN ya está reservado. Elige otro.', 409);
  if (!profile || profile.conflict) throw staffError('La cuenta del jefe ya está activa.', 409);
  return {token, profile};

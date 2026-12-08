@@ -17,14 +17,40 @@ export function makePortalStore(env=process.env,fetcher=fetch){
  const serviceKey=env.SUPABASE_SERVICE_ROLE_KEY.trim();
  const headers={apikey:serviceKey,Authorization:'Bearer '+serviceKey,'Content-Type':'application/json'};
  async function request(path,{method='GET',body,prefer}={}){
-  const response=await fetcher(databaseOrigin(env)+'/rest/v1/'+path,{method,headers:{...headers,...(prefer?{Prefer:prefer}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(12000)});
+  const operation=path.startsWith('rpc/')?path.slice(4):path.split('?')[0];
+  let response;
+  try{
+   response=await fetcher(databaseOrigin(env)+'/rest/v1/'+path,{method,headers:{...headers,...(prefer?{Prefer:prefer}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(12000)});
+  }catch(cause){
+   throw Object.assign(Error('El almacenamiento del portal no está disponible.',{cause}),{
+    status:503,storageOperation:operation,storageCode:cause?.name==='TimeoutError'?'TIMEOUT':'CONNECTION'
+   });
+  }
   if(!response.ok){
-   const error=Error('El almacenamiento del portal no está disponible.');error.status=503;
-   if([401,403].includes(response.status)){error.portalCode='SUPABASE_ACCESS_REJECTED';error.portalMessage='Supabase rechazó el acceso. Revisa que SUPABASE_SERVICE_ROLE_KEY sea la clave service_role del mismo proyecto que SUPABASE_URL. Guarda en Production y haz Redeploy.';}
-   try{const detail=await response.json();error.portalNumberingMissing=detail.code==='PGRST202'&&String(detail.message).includes('portal_create_numbered_entry');error.portalSchemaOutdated=(detail.code==='23514'&&String(detail.message).includes('portal_entries_reference_check'))||(detail.code==='23502'&&String(detail.message).includes('tracking_hash'));if(['PGRST202','PGRST205','42P01','42883'].includes(detail.code)){error.portalCode='PORTAL_DATABASE_SETUP_REQUIRED';error.portalMessage='Faltan tablas o funciones del portal en este proyecto de Supabase. Ejecuta el archivo completo database/portal.sql en su SQL Editor.';}}catch{}
+   const error=Object.assign(Error('El almacenamiento del portal no está disponible.'),{status:503,storageOperation:operation,storageStatus:response.status});
+   if([401,403].includes(response.status)){
+    error.portalCode='SUPABASE_ACCESS_REJECTED';
+    error.portalMessage='Supabase rechazó el acceso. Revisa que SUPABASE_SERVICE_ROLE_KEY sea la clave service_role del mismo proyecto que SUPABASE_URL. Guarda en Production y haz Redeploy.';
+   }
+   try{
+    const detail=await response.json();
+    if(typeof detail?.code==='string'&&/^[A-Z0-9]{5,10}$/.test(detail.code))error.storageCode=detail.code;
+    error.portalNumberingMissing=detail.code==='PGRST202'&&String(detail.message).includes('portal_create_numbered_entry');
+    error.portalSchemaOutdated=(detail.code==='23514'&&String(detail.message).includes('portal_entries_reference_check'))||(detail.code==='23502'&&String(detail.message).includes('tracking_hash'));
+    if(['PGRST202','PGRST205','42P01','42883'].includes(detail.code)){
+     error.portalCode='PORTAL_DATABASE_SETUP_REQUIRED';
+     error.portalMessage='Faltan tablas o funciones del portal en este proyecto de Supabase. Ejecuta el archivo completo database/portal.sql en su SQL Editor.';
+    }
+   }catch{}
    throw error;
   }
-  if(response.status===204)return null;return response.json();
+  if(response.status===204)return null;
+  try{return await response.json();}
+  catch(cause){
+   throw Object.assign(Error('La respuesta del almacenamiento no se pudo leer.',{cause}),{
+    status:503,storageOperation:operation,storageStatus:response.status,storageCode:'INVALID_RESPONSE'
+   });
+  }
  }
  async function rpc(name,args){return request('rpc/'+name,{method:'POST',body:args});}
  return {

@@ -8,7 +8,7 @@ import {sessionHash} from '../server/staff-accounts.js';
 import {env,fixture} from './managed-fixture.js';
 import {panamaDate} from '../src/proposals.js';
 
-test('individual portal accounts enforce identity, permissions, audit and session revocation',async()=>{
+test('individual portal accounts enforce identity, permissions, audit and session revocation',async t=>{
  const {pg,db,rpc,request,entry}=await fixture();
  try{
   await pg.exec(await readFile(new URL('../database/portal-agenda.sql',import.meta.url),'utf8'));
@@ -38,6 +38,18 @@ test('individual portal accounts enforce identity, permissions, audit and sessio
   }
   assert.equal((await post('staff-setup-finish',{...ownerSetup,pin:ownerPin,confirmPin:'975420'},legacy)).code,400);
   assert.equal((await post('staff-setup-finish',{...ownerSetup,pin:'123456',confirmPin:'123456'},legacy)).code,400);
+  const createOwner=db.createOwner;
+  db.createOwner=async()=>{throw Object.assign(Error('fixture database details'),{
+   status:503,storageOperation:'portal_staff_bootstrap',storageCode:'23514'
+  });};
+  const logs=t.mock.method(console,'error',()=>{});
+  const failed=await post('staff-setup-finish',{...ownerSetup,pin:ownerPin,confirmPin:ownerPin},legacy,'203.0.113.8');
+  logs.mock.restore();
+  db.createOwner=createOwner;
+  assert.equal(failed.code,503);
+  assert.match(failed.data.reference,/^GUARDADO-23514-[A-F0-9]{8}$/);
+  assert.ok(!JSON.stringify(failed.data).includes('fixture database details'));
+  assert.equal((await call('session',{cookie:legacy})).data.mode,'legacy');
   const activated=await post('staff-setup-finish',{...ownerSetup,pin:ownerPin,confirmPin:ownerPin},legacy);
   assert.equal(activated.code,200,JSON.stringify(activated.data));
   const owner=activated.cookie;

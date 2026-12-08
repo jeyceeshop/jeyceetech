@@ -7,7 +7,8 @@ import {staffPermissions} from '../src/staff-permissions.js';
 const derive = promisify(scrypt);
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 const usernamePattern = /^[a-z0-9][a-z0-9._-]{2,39}$/;
-const pinPattern = /^\d{8}$/;
+const ownerPinPattern = /^\d{6}$/;
+const generatedPinPattern = /^\d{8}$/;
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const stepDuration = 30_000;
 
@@ -120,7 +121,7 @@ async function newPin(pin, env) {
 }
 
 async function validPin(pin, stored, env) {
- if (typeof pin !== 'string' || !pinPattern.test(pin)) return false;
+ if (typeof pin !== 'string' || (!ownerPinPattern.test(pin) && !generatedPinPattern.test(pin))) return false;
  const [salt, hash] = (stored || '00000000000000000000000000000000.' + '0'.repeat(64)).split('.');
  return timingSafeEqual(Buffer.from(hash, 'hex'), await pinDigest(pin, salt, env));
 }
@@ -131,11 +132,10 @@ export async function beginOwnerSetup(db, setupKey, env, legacyToken, now = Date
  if (!setupHash || !await db.verifyStaffSetupKey(setupHash)) {
   throw staffError('La clave de activación es incorrecta o venció. Genera una desde el SQL Editor de Supabase.', 401);
  }
- const pin = generatePin();
  const key = base32(randomBytes(20));
  return {
-  pin, key,
-  setup: seal({pin, key, setupHash, forSession: sessionHash(legacyToken, env), expires: now + 15 * 60_000}, env, 'setup')
+  key,
+  setup: seal({key, setupHash, forSession: sessionHash(legacyToken, env), expires: now + 15 * 60_000}, env, 'setup')
  };
 }
 
@@ -150,11 +150,18 @@ export async function activateOwner(db, data, env, legacyToken, now = Date.now()
  if (!setup || setup.expires <= now || setup.forSession !== sessionHash(legacyToken, env)) {
   throw staffError('La configuración venció. Inicia la activación de nuevo.');
  }
+ // A setup already open before the deploy may still contain its previously issued PIN.
+ const legacyPin = data.pin === undefined && data.confirmPin === undefined && setup.pin;
+ const pin = legacyPin || data.pin;
+ if (!legacyPin) {
+  if (typeof pin !== 'string' || !ownerPinPattern.test(pin)) throw staffError('Elige un PIN de exactamente 6 dígitos.');
+  if (pin !== data.confirmPin) throw staffError('Los dos PIN deben coincidir.');
+ }
  const step = verifiedStep(setup.key, data.code, now);
  if (step === null) throw staffError('El código de la aplicación no coincide.', 401);
  const {token, hash} = newSession(env);
  const profile = await db.createOwner({
-  ...identity, id: randomUUID(), pin: await newPin(setup.pin, env),
+  ...identity, id: randomUUID(), pin: await newPin(pin, env),
   twoFactor: seal(setup.key, env, 'authenticator'), step, hash, setupHash: setup.setupHash
  });
  if (profile?.setup_expired) throw staffError('La clave de activación venció. Genera otra en Supabase y empieza de nuevo.', 409);
@@ -170,7 +177,7 @@ export async function staffLogin(db, data, env, ip, now = Date.now()) {
  const profile = usernamePattern.test(username) ? await db.staffCredential(username) : null;
  const pinMatches = await validPin(data.pin, profile?.pin_hash, env);
  const invalid = () => staffError('Usuario, PIN o código de autenticación incorrecto.', 401);
- if (!pinMatches || !profile) throw invalid();
+ if (!pinMatches || !profile || (!profile.owner && !generatedPinPattern.test(data.pin))) throw invalid();
  const step = profile.owner ? verifiedStep(unseal(profile.two_factor, env, 'authenticator'), data.code, now) : null;
  if (profile.owner && step === null) throw invalid();
  const {token, hash} = newSession(env);

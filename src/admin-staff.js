@@ -54,14 +54,17 @@ export function initStaffSetup(panel,request,onActivated) {
   <button class="button light" type="submit">Preparar mi cuenta</button>
  </form>`;
  bindForm(flow,async data=>{
-  const {setup,pin,key}=await request('staff-setup-start',{},data);
+  const {setup,key}=await request('staff-setup-start',{},data);
   flow.innerHTML=`<form data-portal-form>
    ${identityFields()}
+   <div class="form-row">
+    <label>PIN personal de 6 dígitos<input name="pin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{6}" maxlength="6" required></label>
+    <label>Confirma tu PIN<input name="confirmPin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{6}" maxlength="6" required></label>
+   </div>
    <div class="staff-credential">
-    <div><strong>Tu PIN para iniciar sesión</strong><code>${esc(pin)}</code></div>
     <div><strong>Clave de tu aplicación de autenticación</strong><code>${esc(key)}</code></div>
    </div>
-   <p class="form-note">Guarda tu PIN. En tu aplicación de autenticación, agrega manualmente una cuenta Jey Cee de tipo «basada en tiempo» con la clave indicada.</p>
+   <p class="form-note">En tu aplicación de autenticación, agrega manualmente una cuenta Jey Cee de tipo «basada en tiempo» con la clave indicada.</p>
    <label>Código de la aplicación<input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
    <label class="portal-check"><input type="checkbox" required> Guardé mi PIN y configuré la aplicación.</label>
    <p role="status"></p>

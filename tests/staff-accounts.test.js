@@ -39,20 +39,28 @@ test('individual portal accounts enforce identity, permissions, audit and sessio
   assert.equal((await post('staff-setup-start',{password:env.ADMIN_PASSWORD},legacy)).code,401);
   const setup=await post('staff-setup-start',{password:env.ADMIN_PASSWORD,setupKey},legacy);
   assert.equal(setup.code,200);
-  assert.match(setup.data.pin,/^\d{8}$/);
+  assert.equal(Object.hasOwn(setup.data,'pin'),false);
   assert.match(setup.data.key,/^[A-Z2-7]{32}$/);
   const officer={username:'direccion',name:'Dirección Jey Cee',title:'Gerencia general'};
   const code=oneTimeCode(setup.data.key);
-  const activated=await post('staff-setup-finish',{...officer,setup:setup.data.setup,code},legacy);
+  const ownerPin='074926';
+  const ownerSetup={...officer,setup:setup.data.setup,code};
+  for(const invalidPin of ['12345','12345678','12A456']){
+   const rejected=await post('staff-setup-finish',{...ownerSetup,pin:invalidPin,confirmPin:invalidPin},legacy);
+   assert.equal(rejected.code,400);
+   assert.match(rejected.data.error,/6 dígitos/);
+  }
+  assert.equal((await post('staff-setup-finish',{...ownerSetup,pin:ownerPin,confirmPin:'975420'},legacy)).code,400);
+  const activated=await post('staff-setup-finish',{...ownerSetup,pin:ownerPin,confirmPin:ownerPin},legacy);
   assert.equal(activated.code,200,JSON.stringify(activated.data));
   const owner=activated.cookie;
   assert.equal(activated.data.profile.owner,true);
   assert.equal((await call('session',{cookie:legacy})).code,401);
   assert.equal((await post('login',{password:env.ADMIN_PASSWORD})).code,401);
-  assert.equal((await post('login',{username:officer.username,pin:setup.data.pin})).code,401);
-  assert.equal((await post('login',{username:officer.username,pin:setup.data.pin,code})).code,401,'the enrollment code cannot be replayed');
+  assert.equal((await post('login',{username:officer.username,pin:ownerPin})).code,401);
+  assert.equal((await post('login',{username:officer.username,pin:ownerPin,code})).code,401,'the enrollment code cannot be replayed');
   const otherCode=oneTimeCode(setup.data.key,1);
-  assert.equal((await post('login',{username:officer.username,pin:setup.data.pin,code:otherCode})).code,200);
+  assert.equal((await post('login',{username:officer.username,pin:ownerPin,code:otherCode})).code,200);
 
   const newStaff=await post('staff-create',{
    username:'persona.comercial',name:'Agente de prueba',title:'Asesora comercial',permissions:['agenda','proposals']

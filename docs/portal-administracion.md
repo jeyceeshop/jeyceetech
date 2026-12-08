@@ -30,7 +30,7 @@ Haz **Redeploy** para que Vercel aplique las variables. El repositorio mantiene 
 ## Activar cuentas individuales
 
 1. En el mismo proyecto Supabase del portal, abre **SQL Editor** y ejecuta completo [database/portal-staff-accounts.sql](../database/portal-staff-accounts.sql). Aplícalo después de las migraciones del portal. El resultado devuelve una `clave_de_activacion` de un solo uso, válida durante una hora. Si vence, ejecuta `select public.portal_staff_create_setup_key();` en el SQL Editor.
-2. Entra en [/admin](https://www.jeycee.shop/admin) con la contraseña actual y abre **Equipo**. Confirma esa contraseña y la clave de activación, elige tu usuario y guarda el PIN generado. Agrega la clave de configuración a una aplicación de autenticación y confirma su código temporal para activar la cuenta del jefe.
+2. Entra en [/admin](https://www.jeycee.shop/admin) con la contraseña actual y abre **Equipo**. Confirma esa contraseña y la clave de activación, elige tu usuario y escribe dos veces tu PIN personal de seis dígitos. Agrega la clave de configuración a una aplicación de autenticación y confirma su código temporal para activar la cuenta del jefe.
 3. En **Equipo → Cuentas**, crea una cuenta por integrante con su nombre, cargo y permisos. El portal muestra el PIN de ocho dígitos al crear la cuenta o renovarlo. Compártelo directamente con la persona. Con los accesos individuales activos, el equipo inicia sesión con su usuario y PIN, y el jefe también introduce el código temporal de su aplicación.
 4. Usa **Equipo → Actividad** para revisar quién gestionó solicitudes, propuestas y tareas, publicó contenido o modificó accesos. La firma sale automáticamente del perfil. Renovar un PIN o desactivar una cuenta cierra sus sesiones.
 

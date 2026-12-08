@@ -3,7 +3,7 @@ import './christmas.css';
 const startsAt = Date.parse('2026-12-08T00:00:00-05:00');
 const endsAt = Date.parse('2026-12-26T00:00:00-05:00');
 
-function decorateHome(hero) {
+function mountSnow() {
  const snow=document.createElement('div');
  snow.className='christmas-snow';
  snow.setAttribute('aria-hidden','true');
@@ -19,24 +19,7 @@ function decorateHome(hero) {
  }
  document.body.append(snow);
 
- const card=document.createElement('section');
- card.className='christmas-section';
- card.setAttribute('aria-labelledby','christmas-title');
- card.innerHTML=`
-  <div class="christmas-card">
-   <img class="christmas-art" src="/christmas-jey-cee.webp"
-    srcset="/christmas-jey-cee-640.webp 640w, /christmas-jey-cee.webp 1200w"
-    sizes="(max-width: 650px) 90vw, 48vw" width="1200" height="800"
-    alt="Figuras artesanales de Santa Claus y un duende en una escena navideña"
-    loading="lazy" decoding="async">
-   <div class="christmas-copy">
-    <h2 id="christmas-title">Feliz <em>Navidad.</em></h2>
-    <p>De parte del equipo de Jey Cee, que disfrutes estas fiestas en buena compañía.</p>
-   </div>
-  </div>`;
- hero.after(card);
-
- return [snow,card];
+ return snow;
 }
 
 export function initChristmas() {
@@ -46,12 +29,12 @@ export function initChristmas() {
  const brand=document.querySelector('body > header .brand');
  const hero=document.querySelector('.home-hero');
  brand?.classList.add('brand--christmas');
- const decorations=hero?decorateHome(hero):[];
+ const snow=hero?mountSnow():null;
 
  const expire=()=>{
   if(Date.now()<endsAt)return;
   brand?.classList.remove('brand--christmas');
-  decorations.forEach(element=>element.remove());
+  snow?.remove();
   document.removeEventListener('visibilitychange',expire);
   window.removeEventListener('pageshow',expire);
  };

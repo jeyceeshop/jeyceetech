@@ -92,9 +92,7 @@ body:has(.admin-view) > main.inner-page {
 
 .admin-sign-in-card form label { width: 100%; margin: 0; }
 .admin-sign-in-card .button { width: 100%; justify-content: center; margin-top: 6px; }
-.admin-sign-in-card .text-link,
-.admin-sign-in-card [role="status"] { font-size: 12px; }
-.admin-sign-in-card [role="status"] { color: var(--desk-muted); }
+.admin-sign-in-card [role="status"] { font-size: 12px; color: var(--desk-muted); }
 
 .admin-demo-notice {
   display: flex;

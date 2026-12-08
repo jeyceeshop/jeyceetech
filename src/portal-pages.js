@@ -26,7 +26,6 @@ export function adminPage(demo=false){
       <button class="button light" type="submit">Iniciar sesión <span aria-hidden="true">↗</span></button>
      </form>
      <p id="admin-login-status" role="status">Comprobando acceso…</p>
-     <a class="text-link" href="/admin/demo">Explorar la demostración <span aria-hidden="true">↗</span></a>
     </div>`}
    </section>
   </div>

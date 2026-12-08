@@ -1,3 +1,4 @@
+import {initAdminAgenda} from './admin-agenda.js';
 import {initContentEditor} from './admin-content.js';
 import {initAdminQuotes} from './admin-quotes.js';
 import {portalRequest,esc,badge,dateLabel,messageCards,portalArrow} from './portal-ui.js';
@@ -8,10 +9,25 @@ export async function initAdmin({demo=false}={}){
  if(demo)request=(await import('./portal-demo.js')).demoRequest;
  async function start(){
   app.innerHTML=`<section class="portal-dashboard"><div class="admin-toolbar"><div><span class="eyebrow">CENTRO DE OPERACIONES</span><h2>Hola, equipo Jey Cee.</h2></div><div><button type="button" class="portal-small-button" id="admin-refresh">Actualizar bandeja</button>${demo?'':'<button type="button" class="portal-small-button" id="admin-logout">Cerrar sesión</button>'}</div></div><div class="staff-profile"><h3>Tu firma de atención.</h3><p>Indica el nombre y cargo que verá el cliente en tus respuestas y actualizaciones. Cada persona del equipo puede usar su propia firma.</p><div class="form-row"><label>Nombre de quien atiende *<input id="admin-staff-name" required minlength="2" maxlength="80" autocomplete="name" placeholder="Tu nombre"></label><label>Cargo *<input id="admin-staff-role" required minlength="2" maxlength="100" placeholder="Ej.: Especialista de soporte"></label></div><p class="form-note">Esta firma identifica el mensaje; el acceso sigue usando la contraseña del equipo. No crea cuentas ni permisos individuales.</p></div><div class="portal-metrics" id="admin-metrics"></div><div class="admin-filters"><label>Vista<select id="admin-kind"><option value="">Todos</option><option value="order">Pedidos</option><option value="ticket">Tickets y consultas</option></select></label><label>Estado<select id="admin-status"><option value="">Todos los estados</option>${serviceStatuses.map(s=>`<option value="${s.id}">${s.label}</option>`).join('')}</select></label><form id="admin-search" data-portal-form><label>Buscar<input name="search" placeholder="Número, cliente o servicio" maxlength="80"></label><button type="submit" class="portal-small-button">Buscar</button></form></div><p id="admin-status-message" role="status"></p><div class="admin-workspace"><section class="admin-inbox"><div id="admin-list"></div><div class="admin-pagination"><button type="button" id="admin-previous" class="portal-small-button">Anterior</button><span id="admin-page"></span><button type="button" id="admin-next" class="portal-small-button">Siguiente</button></div></section><section id="admin-detail" class="admin-detail panel" tabindex="-1" aria-label="Detalle de la solicitud"><div class="portal-empty"><span class="eyebrow">CADA CONVERSACIÓN CUENTA</span><h3>Elige una solicitud.</h3><p>Consulta su brief, responde al cliente y actualiza el estado desde aquí.</p></div></section></div></section>`;
-  const dashboard=app.querySelector('.portal-dashboard');dashboard.insertAdjacentHTML('afterbegin','<div class="admin-tabs" role="group" aria-label="Herramientas del portal"><button type="button" class="portal-small-button" id="tab-requests" aria-pressed="true">Pedidos y tickets</button><button type="button" class="portal-small-button" id="tab-content" aria-pressed="false">Editar contenido</button></div><section id="admin-content-panel" class="panel" hidden></section>');
-  const requestParts=[...dashboard.children].filter(el=>!el.matches('.admin-tabs,#admin-content-panel'));let contentLoaded=false;
-  function tab(content){requestParts.forEach(el=>el.hidden=content);app.querySelector('#admin-content-panel').hidden=!content;app.querySelector('#tab-content').setAttribute('aria-pressed',String(content));app.querySelector('#tab-requests').setAttribute('aria-pressed',String(!content));}
-  app.querySelector('#tab-requests').onclick=()=>tab(false);app.querySelector('#tab-content').onclick=async()=>{tab(true);if(contentLoaded)return;contentLoaded=true;const panel=app.querySelector('#admin-content-panel');if(demo){panel.innerHTML='<h2>Editor de contenido</h2><p>Esta demostración conserva datos de ejemplo. En el portal real podrás publicar servicios, precios, planes, textos y vacantes desde aquí.</p>';return;}await initContentEditor(panel,request);};
+  const dashboard=app.querySelector('.portal-dashboard');dashboard.insertAdjacentHTML('afterbegin','<div class="admin-tabs" role="group" aria-label="Herramientas del portal"><button type="button" class="portal-small-button" id="tab-requests" aria-pressed="true">Pedidos y tickets</button><button type="button" class="portal-small-button" id="tab-agenda" aria-pressed="false">Agenda y tareas</button><button type="button" class="portal-small-button" id="tab-content" aria-pressed="false">Editar contenido</button></div><section id="admin-content-panel" class="panel" hidden></section><section id="admin-agenda-panel" class="panel" hidden></section>');
+  const contentPanel=app.querySelector('#admin-content-panel'),agendaPanel=app.querySelector('#admin-agenda-panel');
+  const requestParts=[...dashboard.children].filter(el=>!el.matches('.admin-tabs,#admin-content-panel,#admin-agenda-panel'));
+  let contentLoaded=false;
+  function tab(view){
+   requestParts.forEach(el=>el.hidden=view!=='requests');
+   contentPanel.hidden=view!=='content';agendaPanel.hidden=view!=='agenda';
+   for(const id of ['requests','agenda','content'])app.querySelector('#tab-'+id).setAttribute('aria-pressed',String(id===view));
+  }
+  const loadAgenda=initAdminAgenda(agendaPanel,{request,getStaffName:()=>staffName,openRequest:reference=>{
+   tab('requests');open(reference);
+  }});
+  app.querySelector('#tab-requests').onclick=()=>tab('requests');
+  app.querySelector('#tab-agenda').onclick=()=>{tab('agenda');loadAgenda();};
+  app.querySelector('#tab-content').onclick=async()=>{
+   tab('content');if(contentLoaded)return;contentLoaded=true;
+   if(demo){contentPanel.innerHTML='<h2>Editor de contenido</h2><p>En el portal real podrás publicar servicios, precios, planes, textos y vacantes desde aquí.</p>';return;}
+   await initContentEditor(contentPanel,request);
+  };
   app.querySelector('#admin-staff-name').value=staffName;app.querySelector('#admin-staff-role').value=staffRole;
   app.querySelector('#admin-staff-name').addEventListener('input',event=>{staffName=event.target.value;});app.querySelector('#admin-staff-role').addEventListener('input',event=>{staffRole=event.target.value;});
   app.querySelector('#admin-refresh').addEventListener('click',()=>load());app.querySelector('#admin-logout')?.addEventListener('click',async()=>{try{await request('logout',{},{});location.assign('/admin');}catch(error){notice(error.message);}});

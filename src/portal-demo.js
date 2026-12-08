@@ -1,12 +1,38 @@
+import {panamaDate} from './proposals.js';
+import {addAgendaDays,closedTask} from './agenda-data.js';
 // Fixture aislada: nunca consulta ni modifica APIs o datos reales.
-const created=new Date().toISOString();
+const created=new Date().toISOString(),today=panamaDate();
 const rows=[
- {reference:'JC-0001',kind:'order',name:'Marca de ejemplo',service:'Desarrollo web',plan:'Básico',price:261,status:'in_progress',content:'DATOS FICTICIOS. Web corporativa de 3 páginas para una marca de ejemplo.',assignee:'Equipo web'},
+ {reference:'JC-0001',kind:'order',name:'Marca de ejemplo',service:'Desarrollo web',plan:'Básico',price:261,status:'in_progress',content:'DATOS FICTICIOS. Web corporativa de 3 páginas para una marca de ejemplo.',assignee:'Equipo web',due_date:today},
  {reference:'JC-0002',kind:'order',name:'Proyecto de muestra',service:'Diseño gráfico',plan:'Pro',price:130.5,status:'waiting_client',content:'DATOS FICTICIOS. Campaña visual; falta recibir los textos aprobados.',assignee:'Equipo de diseño'},
  {reference:'JC-0003',kind:'ticket',name:'Cliente de demostración',service:'Soporte de un proyecto',plan:'',price:null,status:'received',content:'DATOS FICTICIOS. Consulta sobre una entrega de muestra.',assignee:''}
 ].map(e=>({email:'cliente@example.com',phone:'',company:'Empresa ficticia',coupon:'',recipient:'support@jeycee.shop',mail_status:'sent',due_date:null,created_at:created,updated_at:created,version:1,...e}));
 const threads=new Map(rows.map(e=>[e.reference,[{id:crypto.randomUUID(),author:'system',visibility:'public',body:'Solicitud ficticia para explorar el portal.',status:e.status,created_at:created}]]));
+const tasks=[
+ {id:crypto.randomUUID(),version:1,source:'task',title:'Revisar la portada con el cliente',description:'Presentar el avance y recoger comentarios.',assignee:'Equipo web',kind:'meeting',priority:'normal',status:'pending',due_date:today,due_time:'11:00',tags:['Desarrollo'],entry_reference:'JC-0001'},
+ {id:crypto.randomUUID(),version:1,source:'task',title:'Solicitar materiales de la campaña',description:'',assignee:'Equipo de diseño',kind:'follow_up',priority:'high',status:'in_progress',due_date:addAgendaDays(today,-1),due_time:null,tags:['Diseño']}
+];
 export async function demoRequest(action,params={},data={}){
+ if(action==='agenda'){
+  const items=[...tasks,...rows.filter(row=>row.due_date).map(row=>({
+   source:'request',title:row.service,kind:row.kind,status:row.status,assignee:row.assignee,
+   due_date:row.due_date,entry_reference:row.reference,tags:[]
+  }))];
+  const assignee=params.assignee?.trim().toLowerCase();
+  return {items:structuredClone(items.filter(item=>(!assignee||assignee===item.assignee.toLowerCase())
+   &&(item.due_date>=params.from&&item.due_date<=params.to||
+      params.overdue==='true'&&item.due_date<params.from&&!closedTask(item.status))))};
+ }
+ if(action==='task-save'){
+  const existing=tasks.findIndex(task=>task.id===data.id);
+  if(existing>=0&&tasks[existing].version!==data.version)throw Error('Recarga la tarea de ejemplo.');
+  const {link,...draft}=data;
+  const entry=link?rows.find(row=>row.reference===link.toUpperCase()):null;
+  if(link&&!entry)throw Error('Referencia de ejemplo no encontrada.');
+  const task={...draft,source:'task',version:data.version+1,entry_reference:entry?.reference||null};
+  if(existing<0)tasks.push(task);else tasks[existing]=task;
+  return {task:structuredClone(task)};
+ }
  if(action==='list'){let filtered=rows.filter(e=>(!params.kind||e.kind===params.kind)&&(!params.status||e.status===params.status)&&(!params.search||[e.reference,e.name,e.service].join(' ').toLowerCase().includes(params.search.toLowerCase())));return {entries:structuredClone(filtered),stats:{orders:2,tickets:1,active:rows.filter(e=>!['completed','cancelled'].includes(e.status)).length,waiting:rows.filter(e=>e.status==='waiting_client').length},hasMore:false};}
  const e=rows.find(e=>e.reference===params.reference);if(!e)throw Error('Solicitud de ejemplo no encontrada.');
  if(action==='detail')return {entry:structuredClone(e),messages:structuredClone(threads.get(e.reference))};

@@ -1,0 +1,244 @@
+import './admin-agenda.css';
+import {addAgendaDays,agendaRange,closedTask,taskKinds,taskPriorities,taskStatuses} from './agenda-data.js';
+import {panamaDate} from './proposals.js';
+import {esc} from './portal-ui.js';
+import {statusFor} from './portal-data.js';
+
+const weekdayNames=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+const dateFormat=new Intl.DateTimeFormat('es-PA',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'});
+const monthFormat=new Intl.DateTimeFormat('es-PA',{month:'long',year:'numeric',timeZone:'UTC'});
+const dateText=day=>dateFormat.format(new Date(day+'T00:00:00Z'));
+const normalized=value=>value.trim().toLocaleLowerCase('es-PA');
+const options=(labels,value)=>Object.entries(labels).map(([id,label])=>`<option value="${id}" ${id===value?'selected':''}>${label}</option>`).join('');
+
+function agendaItem(item,today){
+ const task=item.source==='task';
+ const reference=item.quote_number||item.entry_reference;
+ const kind=task?taskKinds[item.kind]:item.kind==='ticket'?'Ticket':'Solicitud';
+ const status=task?taskStatuses[item.status]:statusFor(item.status).label;
+ const late=item.due_date<today&&!closedTask(item.status);
+ return `<article class="agenda-item">
+  <div class="agenda-item-main">
+   <p class="agenda-meta">${esc(kind)}${item.due_time?' · '+esc(item.due_time.slice(0,5)):''}${reference?' · '+esc(reference):''}</p>
+   <h4>${esc(item.title)}</h4>
+   <p class="agenda-meta">${esc(item.assignee||'Sin responsable')} · ${esc(status)}${task?' · Prioridad '+esc(taskPriorities[item.priority]):''}</p>
+   ${late?'<p class="agenda-late">Vencida</p>':''}
+   ${item.tags.length?`<ul class="agenda-tags" aria-label="Etiquetas">${item.tags.map(tag=>`<li>${esc(tag)}</li>`).join('')}</ul>`:''}
+   ${item.description?`<p class="agenda-description">${esc(item.description)}</p>`:''}
+  </div>
+  <div class="agenda-item-actions">
+   ${task?`<button class="portal-small-button" type="button" data-task="${esc(item.id)}" aria-label="Editar ${esc(item.title)}">Editar</button>`:''}
+   ${item.entry_reference?`<button class="portal-small-button" type="button" data-agenda-reference="${esc(item.entry_reference)}">Ver ${item.kind==='ticket'?'ticket':'solicitud'}</button>`:''}
+  </div>
+ </article>`;
+}
+
+function agendaDays(range,totals,today,selected,mode){
+ const blank=mode==='month'?(new Date(range.from+'T00:00:00Z').getUTCDay()+6)%7:0;
+ let html=weekdayNames.map(day=>`<span class="agenda-weekday" aria-hidden="true">${day}</span>`).join('')+'<span aria-hidden="true"></span>'.repeat(blank);
+ for(let day=range.from;day<=range.to;day=addAgendaDays(day,1)){
+  const count=totals.get(day)||0;
+  html+=`<button type="button" data-day="${day}" aria-pressed="${day===selected}" ${day===today?'aria-current="date"':''}
+    aria-label="${dateText(day)} · ${count} ${count===1?'actividad':'actividades'}">
+   <span>${Number(day.slice(-2))}</span>${count?`<small aria-hidden="true">${count}</small>`:''}
+  </button>`;
+ }
+ return html;
+}
+
+export function initAdminAgenda(panel,{request,getStaffName,openRequest}){
+ const today=panamaDate();
+ let mode='week',anchor=today,selected='',items=[],revision=0,saving=false;
+ panel.innerHTML=`<div class="agenda-head">
+  <div><h2>Agenda y tareas</h2><p>Organiza entregas, reuniones y seguimientos del equipo. Horario de Panamá.</p></div>
+  <button type="button" class="button light" data-agenda-add>Nueva tarea</button>
+ </div>
+ <div class="admin-tabs agenda-modes" role="group" aria-label="Vista de agenda">
+  <button type="button" class="portal-small-button" data-mode="week" aria-pressed="true">Semana</button>
+  <button type="button" class="portal-small-button" data-mode="month" aria-pressed="false">Mes</button>
+  <button type="button" class="portal-small-button" data-mode="mine" aria-pressed="false">Mi trabajo</button>
+ </div>
+ <div class="agenda-filters">
+  <label>Responsable<input data-agenda-owner list="agenda-owners" maxlength="100" placeholder="Todos los responsables"></label>
+  <datalist id="agenda-owners"></datalist>
+  <label>Estado<select data-agenda-status><option value="">Todos</option><option value="open">Abiertas</option><option value="completed">Completadas</option><option value="cancelled">Canceladas</option></select></label>
+  <label>Etiqueta<select data-agenda-tag><option value="">Todas</option></select></label>
+ </div>
+ <p class="form-note" data-agenda-mine-help hidden>Elige tu nombre para ver tu trabajo. Esta vista usa el responsable asignado.</p>
+ <div class="agenda-period">
+  <button type="button" class="portal-small-button" data-agenda-move="-1" aria-label="Periodo anterior">←</button>
+  <h3 data-agenda-heading></h3>
+  <button type="button" class="portal-small-button" data-agenda-move="1" aria-label="Periodo siguiente">→</button>
+  <button type="button" class="portal-small-button" data-agenda-today>Hoy</button>
+ </div>
+ <div class="agenda-calendar" data-agenda-calendar></div>
+ <section class="agenda-list" aria-label="Actividades">
+  <div class="agenda-list-heading"><h3 data-agenda-list-title>Actividades del periodo</h3><button type="button" class="portal-small-button" data-agenda-clear-day hidden>Ver todo el periodo</button></div>
+  <p class="form-note" role="status" data-agenda-notice></p>
+  <div data-agenda-items></div>
+ </section>
+ <dialog class="agenda-dialog" aria-labelledby="agenda-editor-title"><div data-agenda-editor></div></dialog>`;
+
+ const find=selector=>panel.querySelector(selector);
+ const owner=find('[data-agenda-owner]'),status=find('[data-agenda-status]'),tag=find('[data-agenda-tag]');
+ const notice=find('[data-agenda-notice]'),calendar=find('[data-agenda-calendar]');
+ const list=find('[data-agenda-items]'),dialog=find('dialog');
+ const period=find('.agenda-period'),heading=find('[data-agenda-heading]');
+
+ function filteredItems(){
+  return items.filter(item=>(!owner.value.trim()||normalized(item.assignee)===normalized(owner.value))
+   &&(!status.value||(status.value==='open'?!closedTask(item.status):status.value===item.status))
+   &&(!tag.value||item.tags.some(label=>normalized(label)===tag.value)));
+ }
+
+ function paint(){
+  const mine=mode==='mine',range=agendaRange(mode,anchor,today),entries=filteredItems();
+  period.hidden=calendar.hidden=mine;
+  find('[data-agenda-mine-help]').hidden=!mine;
+  heading.textContent=mode==='month'?monthFormat.format(new Date(range.from+'T00:00:00Z')):dateText(range.from)+' al '+dateText(range.to);
+  if(!mine){
+   const totals=new Map();
+   for(const item of entries)totals.set(item.due_date,(totals.get(item.due_date)||0)+1);
+   calendar.innerHTML=agendaDays(range,totals,today,selected,mode);
+  }
+  find('[data-agenda-list-title]').textContent=mine?'Mi trabajo':selected?dateText(selected):'Actividades del periodo';
+  find('[data-agenda-clear-day]').hidden=mine||!selected;
+  if(mine&&!owner.value.trim()){
+   list.innerHTML='<p class="portal-empty">Escribe el responsable para ver sus tareas de hoy, próximas y vencidas.</p>';
+   return;
+  }
+  const sorted=entries.filter(item=>!selected||item.due_date===selected).sort((a,b)=>
+   a.due_date.localeCompare(b.due_date)||(a.due_time||'').localeCompare(b.due_time||'')||a.title.localeCompare(b.title,'es'));
+  if(!sorted.length){
+   list.innerHTML='<p class="portal-empty">No hay actividades para esta vista.</p>';
+   return;
+  }
+  const groups=new Map();
+  for(const item of sorted){
+   const key=!mine?item.due_date:item.due_date<today?'Vencidas':item.due_date===today?'Hoy':'Próximas';
+   if(!groups.has(key))groups.set(key,[]);
+   groups.get(key).push(item);
+  }
+  const order=mine?['Hoy','Próximas','Vencidas']:[...groups.keys()];
+  list.innerHTML=order.filter(key=>groups.has(key)).map(key=>`<section class="agenda-day-list">
+   <h4>${mine?key:dateText(key)}</h4>
+   <div>${groups.get(key).map(item=>mine?`<div class="agenda-dated-item"><p class="agenda-meta">${dateText(item.due_date)}</p>${agendaItem(item,today)}</div>`:agendaItem(item,today)).join('')}</div>
+  </section>`).join('');
+ }
+
+ function refreshFilters(){
+  const names=[...new Set(items.map(item=>item.assignee).concat(getStaffName().trim(),owner.value.trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+  find('#agenda-owners').innerHTML=names.map(name=>`<option value="${esc(name)}"></option>`).join('');
+  const labels=new Map(items.flatMap(item=>item.tags).map(label=>[normalized(label),label]));
+  const previous=tag.value;
+  if(previous&&!labels.has(previous))labels.set(previous,tag.selectedOptions[0].textContent);
+  tag.innerHTML='<option value="">Todas</option>'+[...labels].sort(([a],[b])=>a.localeCompare(b,'es')).map(([id,label])=>`<option value="${esc(id)}">${esc(label)}</option>`).join('');
+  tag.value=previous;
+ }
+
+ async function load({keepNotice=false}={}){
+  const current=++revision,range=agendaRange(mode,anchor,today),assignee=owner.value.trim();
+  if(!keepNotice)notice.textContent='Cargando agenda…';
+  items=[];
+  paint();
+  try{
+   const data=mode==='mine'&&!assignee?{items:[]}:await request('agenda',{
+    ...range,...(mode==='mine'?{assignee,overdue:'true'}:{})
+   });
+   if(current!==revision)return;
+   items=data.items;
+   refreshFilters();
+   paint();
+   if(!keepNotice)notice.textContent='';
+  }catch(error){
+   if(current===revision)notice.textContent=error.message;
+  }
+ }
+
+ function edit(task){
+  const props=task||{id:crypto.randomUUID(),version:0,title:'',description:'',assignee:owner.value.trim()||getStaffName().trim(),kind:'task',priority:'normal',status:'pending',due_date:selected||(mode==='mine'?today:anchor),due_time:'',tags:[]};
+  find('[data-agenda-editor]').innerHTML=`<form data-portal-form>
+   <h3 id="agenda-editor-title">${task?'Editar tarea':'Nueva tarea'}</h3>
+   <label>Título<input name="title" required minlength="2" maxlength="120" value="${esc(props.title)}"></label>
+   <label>Responsable<input name="assignee" list="agenda-owners" required minlength="2" maxlength="100" value="${esc(props.assignee)}"></label>
+   <div class="form-row">
+    <label>Fecha<input name="due_date" type="date" required value="${esc(props.due_date)}"></label>
+    <label>Hora en Panamá (opcional)<input name="due_time" type="time" value="${esc(props.due_time?.slice(0,5))}"></label>
+   </div>
+   <div class="agenda-editor-options">
+    <label>Tipo<select name="kind">${options(taskKinds,props.kind)}</select></label>
+    <label>Prioridad<select name="priority">${options(taskPriorities,props.priority)}</select></label>
+    <label>Estado<select name="status">${options(taskStatuses,props.status)}</select></label>
+   </div>
+   <label>Etiquetas separadas por coma<input name="tags" maxlength="210" placeholder="Comercial, Diseño, Desarrollo…" value="${esc(props.tags.join(', '))}"></label>
+   <label>Referencia vinculada (opcional)<input name="link" maxlength="60" placeholder="JC-0001 o COT-0001" value="${esc(props.quote_number||props.entry_reference)}"></label>
+   <label>Descripción<textarea name="description" rows="3" maxlength="2000">${esc(props.description)}</textarea></label>
+   <p role="status" data-agenda-editor-notice></p>
+   <div class="agenda-editor-actions">
+    <button type="submit" class="button light">Guardar tarea</button>
+    <button type="button" class="portal-small-button" data-agenda-dismiss>Cancelar</button>
+   </div>
+  </form>`;
+  const form=dialog.querySelector('form'),save=form.querySelector('[type="submit"]'),cancel=form.querySelector('[data-agenda-dismiss]');
+  cancel.onclick=()=>dialog.close();
+  form.onsubmit=async event=>{
+   event.preventDefault();
+   if(saving)return;
+   const values=Object.fromEntries(new FormData(form)),message=form.querySelector('[data-agenda-editor-notice]');
+   const tags=values.tags.split(',').map(label=>label.trim()).filter(Boolean);
+   if(tags.length>8||tags.some(label=>label.length>24)){message.textContent='Agrega hasta ocho etiquetas de 24 caracteres.';return;}
+   saving=save.disabled=cancel.disabled=true;
+   message.textContent='Guardando…';
+   try{
+    const {task:updated}=await request('task-save',{}, {...values,tags,id:props.id,version:props.version});
+    if(mode!=='mine'){anchor=updated.due_date;selected=updated.due_date;}
+    dialog.close();
+    notice.textContent='Tarea guardada.';
+    await load({keepNotice:true});
+    find('[data-agenda-add]').focus();
+   }catch(error){message.textContent=error.message;}
+   finally{saving=save.disabled=cancel.disabled=false;}
+  };
+  dialog.showModal();
+  form.elements.title.focus();
+ }
+
+ dialog.addEventListener('cancel',event=>{if(saving)event.preventDefault();});
+ find('[data-agenda-add]').onclick=()=>edit();
+ panel.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{
+  if(mode===button.dataset.mode)return;
+  mode=button.dataset.mode;selected='';
+  if(mode==='mine'){owner.value=getStaffName().trim()||owner.value;status.value='open';}
+  else{owner.value='';status.value='';}
+  panel.querySelectorAll('[data-mode]').forEach(control=>control.setAttribute('aria-pressed',String(control===button)));
+  load();
+ });
+ panel.querySelectorAll('[data-agenda-move]').forEach(button=>button.onclick=()=>{
+  const offset=Number(button.dataset.agendaMove);
+  if(mode==='week')anchor=addAgendaDays(anchor,offset*7);
+  else{
+   const date=new Date(anchor.slice(0,7)+'-01T00:00:00Z');
+   date.setUTCMonth(date.getUTCMonth()+offset);
+   anchor=date.toISOString().slice(0,10);
+  }
+  selected='';load();
+ });
+ find('[data-agenda-today]').onclick=()=>{anchor=today;selected=today;load();};
+ owner.addEventListener('change',()=>{if(mode==='mine')load();else paint();});
+ for(const input of [status,tag])input.addEventListener('change',paint);
+ calendar.addEventListener('click',event=>{
+  const button=event.target.closest('[data-day]');
+  if(!button)return;
+  selected=selected===button.dataset.day?'':button.dataset.day;
+  paint();
+  calendar.querySelector(`[data-day="${button.dataset.day}"]`).focus();
+ });
+ find('[data-agenda-clear-day]').onclick=()=>{selected='';paint();calendar.querySelector('button')?.focus();};
+ list.addEventListener('click',event=>{
+  const button=event.target.closest('button');
+  if(!button)return;
+  if(button.dataset.task)edit(items.find(item=>item.id===button.dataset.task));
+  if(button.dataset.agendaReference)openRequest(button.dataset.agendaReference);
+ });
+ return load;
+}

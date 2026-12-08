@@ -113,3 +113,11 @@ Para añadir estas funciones al portal existente, ejecuta todo [database/admin-p
 Si el portal ya estaba instalado, ejecuta `database/portal-payment-confirmation.sql` completo en Supabase → SQL Editor. Las instalaciones nuevas con `database/portal.sql` ya incluyen esta función.
 
 En Administración abre la propuesta aceptada y usa **Confirmar pago** después de verificar en Yappy que recibiste el importe total acordado. Seguimiento muestra **Pago confirmado** cuando el cliente confirma su contacto. El portal conserva la aceptación original y registra la fecha de verificación. La confirmación del portal es un registro manual y no emite una factura.
+
+### Agenda y tareas
+
+Ejecuta [portal-agenda.sql](../database/portal-agenda.sql) en el SQL Editor de Supabase después de instalar el portal y las propuestas comerciales. El archivo crea las tareas internas y las operaciones de la agenda. Se puede volver a ejecutar sin duplicar tareas.
+
+En Administración **Agenda y tareas** muestra la semana, el mes o **Mi trabajo**. Los pedidos y tickets con fecha objetivo aparecen automáticamente y se siguen editando desde el detalle de la solicitud. Las tareas internas admiten responsable, fecha, hora de Panamá, etiquetas, tipo, prioridad, estado y referencias vinculadas. Sus datos no aparecen en el seguimiento público.
+
+**Mi trabajo** filtra por el nombre de la firma de atención o por el responsable seleccionado. La vista emplea el acceso compartido actual. En la demostración los cambios se conservan solo hasta recargar.

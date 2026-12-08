@@ -1,0 +1,51 @@
+import {taskKinds,taskPriorities,taskStatuses} from '../src/agenda-data.js';
+import {displayReference,portalReferencePattern,storageReference} from '../src/portal-data.js';
+
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function fail(message,status=400){throw Object.assign(Error(message),{status});}
+function validDate(value){
+ return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&!value.startsWith('0000')
+  && Number.isFinite(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
+}
+function shortText(value,min,max,message){
+ if(typeof value!=='string'||value.trim().length<min||value.trim().length>max||/[\r\n]/.test(value))fail(message);
+ return value.trim();
+}
+function safeItem(item){
+ return {...item,entry_reference:item.entry_reference?displayReference(item.entry_reference):null};
+}
+
+export async function readAgenda(db,query){
+ const {from,to}=query;
+ if(!validDate(from)||!validDate(to)||to<from||(Date.parse(to)-Date.parse(from))/86400000>40)fail('Selecciona un periodo de hasta 41 días.');
+ const assignee=shortText(query.assignee??'',0,100,'Revisa el nombre del responsable.');
+ const includeOverdue=query.overdue==='true'&&!!assignee;
+ return {items:(await db.agenda({from,to,assignee,includeOverdue})).map(safeItem)};
+}
+
+export async function saveAgendaTask(db,data){
+ const {id,version,kind,priority,status,due_date,due_time='',tags}=data;
+ if(typeof id!=='string'||!uuid.test(id)||!Number.isInteger(version)||version<0||version>2147483646)fail('Recarga la tarea antes de guardarla.');
+ if(typeof kind!=='string'||typeof priority!=='string'||typeof status!=='string'||!Object.hasOwn(taskKinds,kind)||!Object.hasOwn(taskPriorities,priority)||!Object.hasOwn(taskStatuses,status))fail('Revisa el tipo, prioridad y estado.');
+ if(!validDate(due_date)||typeof due_time!=='string'||due_time&&!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(due_time))fail('Revisa la fecha y la hora.');
+ if(!Array.isArray(tags)||tags.length>8)fail('Agrega hasta ocho etiquetas de 24 caracteres.');
+ const labels=new Map();
+ for(const value of tags){
+  const label=shortText(value,1,24,'Cada etiqueta debe tener entre 1 y 24 caracteres.');
+  if(label.includes(','))fail('Separa las etiquetas en campos distintos.');
+  labels.set(label.toLowerCase(),label);
+ }
+ if(typeof data.description!=='string'||data.description.length>2000)fail('La descripción admite hasta 2000 caracteres.');
+ const reference=shortText(data.link??'',0,60,'Revisa la referencia vinculada.').toUpperCase();
+ const link=storageReference(reference);
+ if(link&&!portalReferencePattern.test(link)&&!/^COT-\d{4,8}$/.test(link))fail('Usa una referencia de solicitud, ticket o propuesta válida.');
+ const item=await db.saveTask(id,version,{
+  title:shortText(data.title,2,120,'Escribe un título de 2 a 120 caracteres.'),
+  assignee:shortText(data.assignee,2,100,'Indica un responsable.'),
+  description:data.description.trim(),kind,priority,status,due_date,due_time:due_time||null,tags:[...labels.values()],link
+ });
+ if(!item)fail('No encontramos esa tarea.',404);
+ if(item.conflict)fail('Alguien actualizó esta tarea. Recarga la agenda para revisar la versión actual.',409);
+ if(item.unknown_reference)fail('No encontramos la solicitud, ticket o propuesta vinculada.',404);
+ return {task:safeItem(item)};
+}

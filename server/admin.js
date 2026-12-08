@@ -1,3 +1,4 @@
+import {readAgenda,saveAgendaTask} from './agenda.js';
 import {publishedContent} from './content.js';
 import {contentPatch,resolveContent} from '../src/content-schema.js';
 import {administerQuote} from './proposals.js';
@@ -26,6 +27,8 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
    const rawSearch=String(req.query?.search||'').replace(/[^\p{L}\p{N} @._+-]/gu,'').slice(0,80),search=/^(?:JC-)?\d{4,8}$/i.test(rawSearch)?storageReference(rawSearch.toUpperCase()):rawSearch,page=Math.max(0,Math.min(10000,parseInt(req.query?.page,10)||0));
    const [list,stats]=await Promise.all([db.list({kind,status,search,page}),db.stats()]);return send(200,{...list,entries:list.entries.map(adminEntry),stats,page});
   }
+  if(action==='agenda'&&req.method==='GET')return send(200,await readAgenda(db,req.query));
+  if(action==='task-save'&&req.method==='POST')return send(200,await saveAgendaTask(db,readJson(req)));
   if(action==='content'&&req.method==='GET')return send(200,await publishedContent({env,store:db}));
   if(action==='content-save'&&req.method==='POST'){
    const data=readJson(req,550000);if(!Number.isInteger(data.version)||data.version<0)return send(400,{error:'Recarga el editor de contenido.'});
@@ -58,5 +61,5 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
    try{notification=await notifier(entry,text,{env,trackingUrl:link,staffName:payload.staffName,staffRole:payload.staffRole});}catch{notification='failed';}
   }
   return send(200,{entry:adminEntry(entry),notification});
- }catch(error){if(error.portalCode==='PORTAL_DATABASE_SETUP_REQUIRED'&&(action.startsWith('quote')||action.startsWith('content')))error.portalMessage=action==='quote-confirm-payment'?'Habilita la confirmación de pagos ejecutando database/portal-payment-confirmation.sql en Supabase → SQL Editor.':'Activa las nuevas funciones ejecutando el archivo completo database/admin-proposals-content.sql en Supabase → SQL Editor.';if(error.retryAfter)res.setHeader('Retry-After',String(error.retryAfter));return send(error.status||503,{...(error.portalCode?{code:error.portalCode}:{}),error:error.portalMessage||(error.status&&error.status!==503?error.message:'No pudimos completar la operación. Revisa la configuración del portal e inténtalo de nuevo.')});}
+ }catch(error){if(error.portalCode==='PORTAL_DATABASE_SETUP_REQUIRED'&&['agenda','task-save'].includes(action))error.portalMessage='Habilita la agenda ejecutando database/portal-agenda.sql en Supabase → SQL Editor.';if(error.portalCode==='PORTAL_DATABASE_SETUP_REQUIRED'&&(action.startsWith('quote')||action.startsWith('content')))error.portalMessage=action==='quote-confirm-payment'?'Habilita la confirmación de pagos ejecutando database/portal-payment-confirmation.sql en Supabase → SQL Editor.':'Activa las nuevas funciones ejecutando el archivo completo database/admin-proposals-content.sql en Supabase → SQL Editor.';if(error.retryAfter)res.setHeader('Retry-After',String(error.retryAfter));return send(error.status||503,{...(error.portalCode?{code:error.portalCode}:{}),error:error.portalMessage||(error.status&&error.status!==503?error.message:'No pudimos completar la operación. Revisa la configuración del portal e inténtalo de nuevo.')});}
 };}

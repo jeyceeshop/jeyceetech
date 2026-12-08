@@ -13,11 +13,21 @@ export function adminPage(demo=false){
     </div>
     ${demo?'<p role="status">Cargando demostración…</p>':`<div class="panel admin-sign-in-card">
      <h2>Entrar al portal</h2>
-     <form id="admin-login" data-portal-form>
+     <form id="admin-login" data-portal-form hidden>
       <label>Contraseña de administración
        <input name="password" type="password" required autocomplete="current-password" maxlength="1024" aria-describedby="admin-login-status">
       </label>
-      <button type="button" class="portal-small-button" id="admin-show-password" aria-pressed="false">Mostrar contraseña</button>
+      <button type="button" class="portal-small-button" id="admin-show-password" data-reveal="password" aria-pressed="false">Mostrar contraseña</button>
+      <button class="button light" type="submit">Iniciar sesión <span aria-hidden="true">↗</span></button>
+     </form>
+     <form id="admin-pin-login" data-portal-form hidden>
+      <label>Usuario<input name="username" required autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40"></label>
+      <label>PIN<input type="password" name="pin" inputmode="numeric" pattern="[0-9]{8}" required autocomplete="current-password" maxlength="8" aria-describedby="admin-login-status"></label>
+      <button type="button" class="portal-small-button" data-reveal="pin" aria-pressed="false">Mostrar PIN</button>
+      <details class="staff-second-factor">
+       <summary>Código de autenticación del jefe</summary>
+       <label>Código de la aplicación<input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"></label>
+      </details>
       <button class="button light" type="submit">Iniciar sesión <span aria-hidden="true">↗</span></button>
      </form>
      <p id="admin-login-status" role="status">Comprobando acceso…</p>

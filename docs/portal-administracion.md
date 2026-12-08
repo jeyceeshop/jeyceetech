@@ -27,9 +27,30 @@ Conserva `SMTP_USER` y `SMTP_PASS` ya configurados. Las notificaciones y respues
 
 Haz **Redeploy** para que Vercel aplique las variables. El repositorio mantiene el portal desactivado por defecto: mientras `PORTAL_ENABLED` no sea `true`, los formularios conservan el envío por correo actual. Si habilitas el portal con una base incompleta, las nuevas solicitudes fallan de forma explícita y conservan el formulario; no se muestra un pedido guardado ficticio.
 
+## Activar cuentas individuales
+
+1. En el mismo proyecto Supabase del portal, abre **SQL Editor** y ejecuta completo [database/portal-staff-accounts.sql](../database/portal-staff-accounts.sql). Aplícalo después de las migraciones del portal. El resultado devuelve una `clave_de_activacion` de un solo uso, válida durante una hora. Si vence, ejecuta `select public.portal_staff_create_setup_key();` en el SQL Editor.
+2. Entra en [/admin](https://www.jeycee.shop/admin) con la contraseña actual y abre **Equipo**. Confirma esa contraseña y la clave de activación, elige tu usuario y guarda el PIN generado. Agrega la clave de configuración a una aplicación de autenticación y confirma su código temporal para activar la cuenta del jefe.
+3. En **Equipo → Cuentas**, crea una cuenta por integrante con su nombre, cargo y permisos. El portal muestra el PIN de ocho dígitos al crear la cuenta o renovarlo. Compártelo directamente con la persona. Con los accesos individuales activos, el equipo inicia sesión con su usuario y PIN, y el jefe también introduce el código temporal de su aplicación.
+4. Usa **Equipo → Actividad** para revisar quién gestionó solicitudes, propuestas y tareas, publicó contenido o modificó accesos. La firma sale automáticamente del perfil. Renovar un PIN o desactivar una cuenta cierra sus sesiones.
+
+La contraseña anterior sigue operativa hasta completar el paso 2. Después, el portal la reserva para una recuperación iniciada desde Supabase. Conserva `ADMIN_PASSWORD` y `ADMIN_SESSION_SECRET` en Vercel como secretos. Si necesitas recuperar la cuenta del jefe por pérdida del PIN o del autenticador, primero asigna una nueva contraseña de recuperación en Vercel y despliega. Luego, en el SQL Editor del proyecto, desactiva la cuenta del jefe anterior, libera su identificador y revoca las sesiones en una sola transacción:
+
+```sql
+begin;
+update public.portal_staff
+set active = false, username = left(username, 3) || '-' || substr(replace(id::text, '-', ''), 1, 32)
+where owner and active;
+delete from public.portal_staff_sessions;
+commit;
+select public.portal_staff_create_setup_key() as clave_de_activacion;
+```
+
+Vuelve a entrar con la nueva contraseña de recuperación y activa la cuenta del jefe desde Equipo. Si hay despliegues antiguos accesibles con la contraseña compartida, restringe su acceso en Vercel al migrar el portal.
+
 ## 3. Comprobar el flujo completo
 
-1. Abre `/admin` e inicia sesión con tu contraseña. La sesión dura hasta 8 horas; puedes cerrarla desde el portal. Cambiar la contraseña o `ADMIN_SESSION_SECRET` invalida las sesiones anteriores.
+1. Abre `/admin` e inicia sesión. La sesión dura hasta ocho horas y se puede cerrar desde el portal.
 2. Crea un pedido de prueba desde un plan de la web, usando datos propios. Guarda el número y el enlace de seguimiento que aparecen al finalizar. Si indicaste correo, se intenta enviar allí también el acceso.
 3. Abre `/seguimiento` en otro navegador y usa únicamente el número y responde el antispam. Los números cortos permiten ver el estado; para abrir su conversación se confirma el correo o teléfono ya indicado en la solicitud, sin crear una clave adicional.
 4. En `/admin`, filtra por pedidos/tickets, abre el registro y actualiza estado, responsable o fecha objetivo. Los estados se cambian manualmente y no verifican pagos.
@@ -46,7 +67,7 @@ Haz **Redeploy** para que Vercel aplique las variables. El repositorio mantiene 
 - Respuestas públicas, notas internas y últimos 200 mensajes por conversación.
 - Notificaciones opcionales por correo; si el pedido no tiene email, se responde desde Seguimiento o se abre WhatsApp para coordinar manualmente.
 
-La contraseña es un único acceso de la agencia: no hay cuentas por empleado, permisos diferenciados, edición del catálogo, facturación fiscal, cobros automáticos ni importación de bandejas de correo. Los estados no equivalen a pago verificado. No se envían mensajes de WhatsApp automáticamente.
+El portal permite asignar el acceso a las solicitudes, la agenda, las propuestas, la confirmación de pagos y la edición del catálogo. Compartir por WhatsApp abre la conversación para continuar manualmente.
 
 ## Pedidos y consultas anteriores
 

@@ -1,27 +1,29 @@
 import {initAdminAgenda} from './admin-agenda.js';
 import {initContentEditor} from './admin-content.js';
+import {initStaffSetup,initStaffPanel} from './admin-staff.js';
+import {canAccess} from './staff-permissions.js';
 import {initAdminQuotes} from './admin-quotes.js';
 import {portalRequest,esc,badge,dateLabel,messageCards,portalArrow} from './portal-ui.js';
 import {serviceStatuses} from './portal-data.js';
 
 const api=(action,params={},data)=>portalRequest('/api/admin?'+new URLSearchParams({action,...params}),data?{method:'POST',body:JSON.stringify(data)}:{});
-const workspaceViews=[['requests','Solicitudes'],['agenda','Agenda y tareas'],['content','Contenido']];
+const workspaceViews=[['requests','Solicitudes'],['agenda','Agenda y tareas'],['content','Contenido'],['staff','Equipo']];
 const statusOptions=selected=>serviceStatuses.map(({id,label})=>`<option value="${id}" ${id===selected?'selected':''}>${label}</option>`).join('');
 
-function workspace(demo){
+function workspace(demo,profile,views){
  return `<div class="admin-shell">
   <aside class="admin-rail" aria-label="Espacio de trabajo">
    <div class="admin-rail-nav" role="group" aria-label="Secciones de administración">
-    ${workspaceViews.map(([id,label],index)=>`<button type="button" class="admin-nav-item" id="tab-${id}" aria-pressed="${index===0}" aria-controls="admin-${id}-panel">${label}</button>`).join('')}
+    ${views.map(([id,label],index)=>`<button type="button" class="admin-nav-item" id="tab-${id}" aria-pressed="${index===0}" aria-controls="admin-${id}-panel">${label}</button>`).join('')}
    </div>
    <div class="admin-rail-actions">
-    <button type="button" class="portal-small-button" id="admin-signature-open">Configurar firma</button>
+    ${profile?`<div class="admin-profile"><strong>${esc(profile.name)}</strong><span>${esc(profile.title)}</span></div>`:'<button type="button" class="portal-small-button" id="admin-signature-open">Configurar firma</button>'}
     ${demo?'':'<button type="button" class="portal-small-button" id="admin-logout">Cerrar sesión</button>'}
    </div>
   </aside>
   <div class="admin-canvas">
    <p id="admin-status-message" role="status"></p>
-   <section id="admin-requests-panel" aria-labelledby="admin-requests-title">
+   <section id="admin-requests-panel" aria-labelledby="admin-requests-title" hidden>
     <div class="admin-page-heading">
      <div><h1 id="admin-requests-title">Solicitudes</h1><p>Gestiona pedidos, tickets y propuestas del equipo.</p></div>
      <button type="button" class="portal-small-button" id="admin-refresh">Actualizar bandeja</button>
@@ -49,8 +51,9 @@ function workspace(demo){
    </section>
    <section id="admin-agenda-panel" class="panel" hidden></section>
    <section id="admin-content-panel" class="panel" hidden></section>
+   <section id="admin-staff-panel" class="panel" hidden></section>
   </div>
-  <dialog id="admin-signature" class="panel admin-signature-dialog" aria-labelledby="admin-signature-title">
+  ${profile?'':`<dialog id="admin-signature" class="panel admin-signature-dialog" aria-labelledby="admin-signature-title">
    <form id="admin-signature-form" data-portal-form>
     <h2 id="admin-signature-title">Firma de atención</h2>
     <p>Este nombre y cargo acompañan tus respuestas y actualizaciones para el cliente. El acceso usa la contraseña del equipo.</p>
@@ -62,7 +65,7 @@ function workspace(demo){
      <button type="button" class="portal-small-button" id="admin-signature-cancel">Cancelar</button>
     </div>
    </form>
-  </dialog>
+  </dialog>`}
  </div>`;
 }
 
@@ -76,9 +79,10 @@ function inboxEntry(entry,selected){
  </button>`;
 }
 
-function requestDetail(entry,messages,demo){
+function requestDetail(entry,messages,allowQuotes){
  const phone=String(entry.phone||'').replace(/\D/g,'');
- const views=demo?[['summary','Información'],['thread','Conversación']]:[['summary','Información'],['thread','Conversación'],['quotes','Propuestas']];
+ const views=[['summary','Información'],['thread','Conversación']];
+ if(allowQuotes)views.push(['quotes','Propuestas']);
  const facts=[
   ['Correo',entry.email?`<a href="mailto:${esc(entry.email)}">${esc(entry.email)}</a>`:'Sin correo'],
   ['Teléfono',esc(entry.phone)||'Sin teléfono'],
@@ -120,7 +124,7 @@ function requestDetail(entry,messages,demo){
    <button type="submit" class="button light">Guardar mensaje</button>
   </form>
  </section>
- ${demo?'':'<section id="admin-record-quotes" data-detail-panel="quotes" hidden><div id="admin-quotes"></div></section>'}`;
+ ${!allowQuotes?'':'<section id="admin-record-quotes" data-detail-panel="quotes" hidden><div id="admin-quotes"></div></section>'}`;
 }
 
 export async function initAdmin({demo=false}={}){
@@ -128,27 +132,50 @@ export async function initAdmin({demo=false}={}){
  const request=demo?(await import('./portal-demo.js')).demoRequest:api;
  let selected=null,detailView='summary',page=0,staffName='',staffRole='';
  let listVersion=0,detailVersion=0;
- let openSignature;
+ let openSignature,profile=null;
  const find=selector=>app.querySelector(selector);
  const notice=message=>{const box=find('#admin-status-message');if(box)box.textContent=message;};
 
- async function start(){
-  app.innerHTML=workspace(demo);
-  let contentLoaded=false;
+ async function start(session={},initialView){
+  profile=session.profile||null;
+  staffName=profile?.name||'';
+  staffRole=profile?.title||'';
+  const views=workspaceViews.filter(([id])=>id==='staff'?profile?.owner||session.setupAvailable:canAccess(profile,id));
+  app.innerHTML=workspace(demo,profile,views);
+  let contentLoaded=false,staffPanel;
+  selected=null;
+  detailView='summary';
+  page=0;
+  listVersion++;
+  detailVersion++;
   function tab(view){
-   workspaceViews.forEach(([id])=>{
+   views.forEach(([id])=>{
     find('#admin-'+id+'-panel').hidden=id!==view;
     find('#tab-'+id).setAttribute('aria-pressed',String(id===view));
    });
    notice('');
   }
-  const agenda=initAdminAgenda(find('#admin-agenda-panel'),{request,getStaffName:()=>staffName,openRequest:reference=>{
-   tab('requests');
-   open(reference);
-  }});
-  find('#tab-requests').onclick=()=>tab('requests');
-  find('#tab-agenda').onclick=()=>{tab('agenda');agenda();};
-  find('#tab-content').onclick=async()=>{
+  const agendaButton=find('#tab-agenda'), requestsButton=find('#tab-requests'), contentButton=find('#tab-content'), teamButton=find('#tab-staff');
+  if(agendaButton){
+   const agenda=initAdminAgenda(find('#admin-agenda-panel'),{request,getStaffName:()=>staffName,openRequest:requestsButton?reference=>{
+    tab('requests');
+    open(reference);
+   }:null});
+   agendaButton.onclick=()=>{tab('agenda');agenda();};
+  }
+  if(requestsButton)requestsButton.onclick=()=>{tab('requests');load();};
+  if(teamButton)teamButton.onclick=()=>{
+   tab('staff');
+   const panel=find('#admin-staff-panel');
+   if(profile?.owner){
+    staffPanel??=initStaffPanel(panel,request);
+    staffPanel();
+   }else if(!staffPanel){
+    initStaffSetup(panel,request,result=>start(result,'staff'));
+    staffPanel=true;
+   }
+  };
+  if(contentButton)contentButton.onclick=async()=>{
    tab('content');
    if(contentLoaded)return;
    contentLoaded=true;
@@ -160,26 +187,28 @@ export async function initAdmin({demo=false}={}){
    await initContentEditor(panel,request);
   };
 
-  const signature=find('#admin-signature'),signatureForm=find('#admin-signature-form'),signatureButton=find('#admin-signature-open');
-  const signatureStatus=find('#admin-signature-status');
-  openSignature=()=>{
-   signatureStatus.textContent='';
-   signatureForm.elements.staffName.value=staffName;
-   signatureForm.elements.staffRole.value=staffRole;
-   if(!signature.open)signature.showModal();
-   signatureForm.elements.staffName.focus();
-  };
-  signatureButton.onclick=openSignature;
-  find('#admin-signature-cancel').onclick=()=>signature.close();
-  signatureForm.onsubmit=event=>{
-   event.preventDefault();
-   const name=signatureForm.elements.staffName.value.trim(),role=signatureForm.elements.staffRole.value.trim();
-   if(name.length<2||role.length<2){signatureStatus.textContent='Completa tu nombre y cargo.';return;}
-   staffName=name;staffRole=role;
-   signatureButton.textContent='Editar firma';
-   signature.close();
-   notice('Firma guardada para esta sesión.');
-  };
+  if(!profile){
+   const signature=find('#admin-signature'),signatureForm=find('#admin-signature-form'),signatureButton=find('#admin-signature-open');
+   const signatureStatus=find('#admin-signature-status');
+   openSignature=()=>{
+    signatureStatus.textContent='';
+    signatureForm.elements.staffName.value=staffName;
+    signatureForm.elements.staffRole.value=staffRole;
+    if(!signature.open)signature.showModal();
+    signatureForm.elements.staffName.focus();
+   };
+   signatureButton.onclick=openSignature;
+   find('#admin-signature-cancel').onclick=()=>signature.close();
+   signatureForm.onsubmit=event=>{
+    event.preventDefault();
+    const name=signatureForm.elements.staffName.value.trim(),role=signatureForm.elements.staffRole.value.trim();
+    if(name.length<2||role.length<2){signatureStatus.textContent='Completa tu nombre y cargo.';return;}
+    staffName=name;staffRole=role;
+    signatureButton.textContent='Editar firma';
+    signature.close();
+    notice('Firma guardada para esta sesión.');
+   };
+  }
 
   find('#admin-refresh').onclick=()=>load();
   const logout=find('#admin-logout');
@@ -196,7 +225,7 @@ export async function initAdmin({demo=false}={}){
    const button=event.target.closest('[data-reference]');
    if(button)open(button.dataset.reference);
   };
-  await load();
+  find('#tab-'+(initialView||views[0][0])).click();
  }
 
  function updateSelected(){
@@ -233,6 +262,7 @@ export async function initAdmin({demo=false}={}){
  }
 
  function actor(){
+  if(profile)return {};
   if(staffName.length>=2&&staffRole.length>=2)return {staffName,staffRole};
   openSignature();
   throw Error('Completa y guarda tu firma. Luego vuelve a realizar la acción.');
@@ -246,7 +276,8 @@ export async function initAdmin({demo=false}={}){
    if(selected!==reference)detailView='summary';
    selected=reference;
    const detail=find('#admin-detail');
-   detail.innerHTML=requestDetail(entry,messages,demo);
+   const allowQuotes=!demo&&canAccess(profile,'proposals');
+   detail.innerHTML=requestDetail(entry,messages,allowQuotes);
    const thread=detail.querySelector('.portal-thread');
    let quotesLoaded=false;
    function show(view){
@@ -254,11 +285,11 @@ export async function initAdmin({demo=false}={}){
     detail.querySelectorAll('[data-detail-panel]').forEach(panel=>panel.hidden=panel.dataset.detailPanel!==view);
     detail.querySelectorAll('[data-detail-view]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.detailView===view)));
     if(view==='thread')thread.scrollTop=thread.scrollHeight;
-    if(view==='quotes'&&!demo&&!quotesLoaded){
+    if(view==='quotes'&&allowQuotes&&!quotesLoaded){
      quotesLoaded=true;
      const box=detail.querySelector('#admin-quotes');
      box.textContent='Cargando propuestas…';
-     initAdminQuotes(box,{request,reference,isBusiness:entry.product_key?.endsWith('--business'),actor,onChange:async()=>{
+     initAdminQuotes(box,{request,reference,isBusiness:entry.product_key?.endsWith('--business'),actor,canConfirmPayment:canAccess(profile,'payments'),onChange:async()=>{
       const fresh=await request('detail',{reference});
       entry.version=fresh.entry.version;
       await load();
@@ -279,7 +310,7 @@ export async function initAdmin({demo=false}={}){
      event.preventDefault();
      const button=form.querySelector('[type=submit]'),values=Object.fromEntries(new FormData(form));
      const operation=action==='reply'&&values.visibility==='internal'?'note':action;
-     let signature={staffName,staffRole};
+     let signature=profile?{}:{staffName,staffRole};
      if(operation!=='note'){
       try{signature=actor();}
       catch(error){notice(error.message);return;}
@@ -308,25 +339,38 @@ export async function initAdmin({demo=false}={}){
  }
 
  if(demo){await start();return;}
- const login=find('#admin-login'),status=find('#admin-login-status'),show=find('#admin-show-password');
- show.onclick=()=>{
-  const reveal=login.elements.password.type==='password';
-  login.elements.password.type=reveal?'text':'password';
-  show.textContent=reveal?'Ocultar contraseña':'Mostrar contraseña';
-  show.setAttribute('aria-pressed',String(reveal));
- };
- login.onsubmit=async event=>{
-  event.preventDefault();
-  const button=login.querySelector('[type=submit]');
-  button.disabled=true;
-  status.textContent='Verificando acceso…';
-  try{
-   await request('login',{}, {password:login.elements.password.value});
-   login.elements.password.value='';
-   await start();
-  }catch(error){status.textContent=error.message;}
-  finally{button.disabled=false;}
- };
- try{await request('session');await start();}
- catch(error){status.textContent=error.status===401?'Introduce tu contraseña para continuar.':error.message;}
+ const passwordForm=find('#admin-login'),pinForm=find('#admin-pin-login'),status=find('#admin-login-status');
+ function showLogin(mode,message){
+  passwordForm.hidden=mode==='pin';
+  pinForm.hidden=mode!=='pin';
+  status.textContent=message;
+ }
+ for(const form of [passwordForm,pinForm]){
+  const reveal=form.querySelector('[data-reveal]'),field=form.elements[reveal.dataset.reveal];
+  const label=field.name==='pin'?'PIN':'contraseña';
+  reveal.onclick=()=>{
+   const visible=field.type==='password';
+   field.type=visible?'text':'password';
+   reveal.textContent=(visible?'Ocultar ':'Mostrar ')+label;
+   reveal.setAttribute('aria-pressed',String(visible));
+  };
+  form.onsubmit=async event=>{
+   event.preventDefault();
+   const button=form.querySelector('[type=submit]');
+   button.disabled=true;
+   status.textContent='Verificando acceso…';
+   try{
+    const result=await request('login',{},Object.fromEntries(new FormData(form)));
+    form.reset();
+    await start(result);
+   }catch(error){status.textContent=error.message;}
+   finally{button.disabled=false;}
+  };
+ }
+ try{await start(await request('session'));}
+ catch(error){
+  showLogin(error.mode,error.status===401
+   ?error.mode==='pin'?'Entra con el usuario y PIN de tu cuenta.':'Introduce tu contraseña para continuar.'
+   :error.message);
+ }
 }

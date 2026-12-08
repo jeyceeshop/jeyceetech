@@ -358,6 +358,7 @@ body:has(.admin-view) > main.inner-page {
   .admin-shell { grid-template-columns: minmax(0, 1fr); }
   .admin-rail { position: static; gap: 6px; }
   .admin-rail-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .admin-rail-nav:has(#tab-staff) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .admin-rail-actions { display: flex; flex-wrap: wrap; padding-top: 5px; }
   .admin-nav-item { text-align: center; padding-inline: 6px; }
   .admin-rail-actions button { min-height: 32px; }
@@ -371,4 +372,71 @@ body:has(.admin-view) > main.inner-page {
   .admin-detail-empty { min-height: 145px; }
   .admin-detail-empty h2 { font-size: 20px; }
   .admin-detail-tabs button { padding: 6px 8px; font-size: 12px; }
+}
+
+.admin-sign-in-card form[hidden] { display: none; }
+
+.staff-second-factor { width: 100%; }
+.staff-second-factor summary { color: var(--desk-muted); cursor: pointer; }
+.staff-second-factor label { padding-top: 10px; }
+
+.admin-profile {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.admin-profile span,
+.staff-account p,
+.staff-account time {
+  color: var(--desk-muted);
+  font-size: 13px;
+}
+
+#admin-staff-panel form { max-width: 42rem; }
+#admin-staff-panel .admin-detail-tabs { margin-top: 20px; }
+
+.staff-credential {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--desk-border);
+  border-radius: var(--desk-radius);
+  background: var(--desk-raised);
+}
+
+.staff-credential > div { display: grid; gap: 4px; }
+.staff-credential code { color: var(--peach, #f7be9e); overflow-wrap: anywhere; user-select: all; }
+.staff-permissions { border: 1px solid var(--desk-border); border-radius: var(--desk-radius); }
+.staff-permissions .portal-check { margin-block: 8px; }
+
+.staff-list-heading,
+.staff-account,
+.staff-account-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.staff-list-heading h2,
+.staff-account h3 { margin: 0; }
+.staff-list { display: grid; gap: 10px; margin-block: 14px; }
+
+.staff-account {
+  padding: 14px;
+  border: 1px solid var(--desk-border);
+  border-radius: var(--desk-radius);
+  overflow-wrap: anywhere;
+}
+
+.staff-account h3 { font-size: 16px; }
+.staff-account p { margin: 4px 0; }
+.staff-account-actions { justify-content: flex-start; gap: 6px; }
+
+@media (max-width: 420px) {
+  .admin-rail-nav:has(#tab-staff) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

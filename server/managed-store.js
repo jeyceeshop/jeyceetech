@@ -16,3 +16,37 @@ export function managedStore({request,rpc}){
   async quoteMail(id,status){return request('portal_quotes?id=eq.'+encodeURIComponent(id),{method:'PATCH',body:{mail_status:status},prefer:'return=minimal'});}
  };
 }
+
+export function staffStore({request,rpc}) {
+ return {
+  staffAccess: token => rpc('portal_staff_access', {p_token: token}),
+  staffCredential: username => rpc('portal_staff_credential', {p_username: username}),
+  openStaffSession: (id, version, token, step) => rpc('portal_staff_open', {p_id: id, p_version: version, p_token: token, p_step: step}),
+  closeStaffSession: token => rpc('portal_staff_close', {p_token: token}),
+  verifyStaffSetupKey: hash => rpc('portal_staff_verify_setup_key', {p_hash: hash}),
+  createOwner: owner => rpc('portal_staff_bootstrap', {p_owner: owner}),
+  staffDirectory: () => rpc('portal_staff_directory', {}),
+  staffHistory: page => rpc('portal_staff_history', {p_page: page}),
+  changeStaff: (token, action, changes) => rpc('portal_staff_change', {p_token: token, p_action: action, p_changes: changes}),
+  asStaff(token) {
+   async function operation(name, data) {
+    const result = await rpc('portal_staff_operation', {p_token: token, p_operation: name, p_data: data});
+    if (result?.forbidden) throw Object.assign(Error('Tu cuenta no tiene acceso a esta opción.'), {status: 403});
+    return result;
+   }
+   const writes = new Set([
+    'portal_save_task', 'portal_publish_content', 'portal_save_quote',
+    'portal_send_quote', 'portal_withdraw_quote', 'portal_confirm_quote_payment'
+   ]);
+   return {
+    ...managedStore({request, rpc: (name, args) => writes.has(name) ? operation(name, args) : rpc(name, args)}),
+    async action(reference, version, action, payload) {
+     const result = await operation('portal_admin_action', {p_reference: reference, p_version: version, p_action: action, p_payload: payload});
+     if (result?.conflict) throw Object.assign(Error('Otro cambio actualizó este registro. Recarga el detalle y vuelve a intentarlo.'), {status: 409});
+     return result;
+    },
+    recordQuoteResend: number => operation('quote-resend', {number})
+   };
+  }
+ };
+}

@@ -11,7 +11,7 @@ const dateText=day=>dateFormat.format(new Date(day+'T00:00:00Z'));
 const normalized=value=>value.trim().toLocaleLowerCase('es-PA');
 const options=(labels,value)=>Object.entries(labels).map(([id,label])=>`<option value="${id}" ${id===value?'selected':''}>${label}</option>`).join('');
 
-function agendaItem(item,today){
+function agendaItem(item,today,showReference){
  const task=item.source==='task';
  const reference=item.quote_number||item.entry_reference;
  const kind=task?taskKinds[item.kind]:item.kind==='ticket'?'Ticket':'Solicitud';
@@ -28,7 +28,7 @@ function agendaItem(item,today){
   </div>
   <div class="agenda-item-actions">
    ${task?`<button class="portal-small-button" type="button" data-task="${esc(item.id)}" aria-label="Editar ${esc(item.title)}">Editar</button>`:''}
-   ${item.entry_reference?`<button class="portal-small-button" type="button" data-agenda-reference="${esc(item.entry_reference)}">Ver ${item.kind==='ticket'?'ticket':'solicitud'}</button>`:''}
+   ${item.entry_reference&&showReference?`<button class="portal-small-button" type="button" data-agenda-reference="${esc(item.entry_reference)}">Ver ${item.kind==='ticket'?'ticket':'solicitud'}</button>`:''}
   </div>
  </article>`;
 }
@@ -122,7 +122,7 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest}){
   const order=mine?['Hoy','Próximas','Vencidas']:[...groups.keys()];
   list.innerHTML=order.filter(key=>groups.has(key)).map(key=>`<section class="agenda-day-list">
    <h4>${mine?key:dateText(key)}</h4>
-   <div>${groups.get(key).map(item=>mine?`<div class="agenda-dated-item"><p class="agenda-meta">${dateText(item.due_date)}</p>${agendaItem(item,today)}</div>`:agendaItem(item,today)).join('')}</div>
+   <div>${groups.get(key).map(item=>mine?`<div class="agenda-dated-item"><p class="agenda-meta">${dateText(item.due_date)}</p>${agendaItem(item,today,Boolean(openRequest))}</div>`:agendaItem(item,today,Boolean(openRequest))).join('')}</div>
   </section>`).join('');
  }
 

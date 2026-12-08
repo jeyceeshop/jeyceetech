@@ -14,7 +14,7 @@ export async function administerQuote(action,reference,data,{db,env,notifier=not
  if(action==='quote-withdraw')return {quote:await db.withdrawQuote(reference,data)};
  if(action==='quote-send'||action==='quote-resend'){
   let quote;if(action==='quote-send'){const result=await db.sendQuote(reference,{...data,...actor});quote=result.quote;if(!result.firstSend)return {quote,notification:quote.mail_status};}
-  else{quote=(await db.quotes(reference)).find(q=>q.id===data.id);if(!quote||quote.version!==data.version||quoteStatus(quote)!=='sent')fail('Solo puedes reenviar una propuesta vigente y pendiente.',409);}
+  else{quote=(await db.quotes(reference)).find(q=>q.id===data.id);if(!quote||quote.version!==data.version||quoteStatus(quote)!=='sent')fail('Solo puedes reenviar una propuesta vigente y pendiente.',409);await db.recordQuoteResend?.(quote.number);}
   let notification='failed';try{notification=await notifier({reference,email:quote.client_email,recipient:'business@jeycee.shop',service:quote.document.title,plan:''},proposalText(quote.document,quote.number),{env,trackingUrl:trackingLink(env,reference),...actor,quoteDocument:quote.document,quoteNumber:quote.number,subject:`[${quote.number}] Propuesta para tu proyecto — Jey Cee`});}catch{}
   await db.quoteMail(quote.id,notification);return {quote:{...quote,mail_status:notification},notification};
  }

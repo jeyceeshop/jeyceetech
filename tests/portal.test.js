@@ -31,7 +31,7 @@ test('configuration diagnostics identify the failing variable without exposing v
   assert.equal(res.code,503);assert.equal(res.data.code,'PORTAL_CONFIGURATION_REQUIRED');assert.deepEqual(res.data.issues.map(i=>[i.variable,i.code]),[[variable,code]]);assert.ok(res.data.error.includes(variable));assert.ok(!res.headers['Set-Cookie']);
   const raw=JSON.stringify(res.data);for(const secret of [configured.ADMIN_PASSWORD,configured.ADMIN_SESSION_SECRET,configured.SUPABASE_SERVICE_ROLE_KEY,configured.SUPABASE_URL].filter(s=>s&&s.trim().length>5))assert.ok(!raw.includes(secret));
  }
- const res=response();await makeAdminHandler({env:{...env,PORTAL_ENABLED:' TRUE \n',SUPABASE_URL:' https://example.supabase.co/ \n'}})(req(),res);assert.equal(res.code,401);assert.equal(res.data.authenticated,false);
+ const res=response();await makeAdminHandler({env:{...env,PORTAL_ENABLED:' TRUE \n',SUPABASE_URL:' https://example.supabase.co/ \n'},store:store()})(req(),res);assert.equal(res.code,401);assert.equal(res.data.authenticated,false);
 });
 test('Supabase connection tolerates copied outer whitespace without exposing the key',async()=>{
  let called;const db=makePortalStore({...env,SUPABASE_URL:' https://example.supabase.co/ \n',SUPABASE_SERVICE_ROLE_KEY:' test-key \n'},async(url,options)=>{called={url,options};return new Response(JSON.stringify({orders:0}),{status:200,headers:{'Content-Type':'application/json'}});});

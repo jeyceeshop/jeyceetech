@@ -2,26 +2,97 @@ import {readAgenda,saveAgendaTask} from './agenda.js';
 import {publishedContent} from './content.js';
 import {contentPatch,resolveContent} from '../src/content-schema.js';
 import {administerQuote} from './proposals.js';
-import {adminConfigurationIssues,passwordMatches,sessionValue,isAdmin,sessionCookie,sameOrigin,readJson,privateHeaders} from './admin-auth.js';
+import {adminConfigurationIssues,adminToken,passwordMatches,sessionValue,isAdmin,sessionCookie,sameOrigin,readJson,privateHeaders} from './admin-auth.js';
 import {makePortalStore,portalConfigurationIssues,requestIp,adminEntry,trackingLink} from './portal-store.js';
+import {activateOwner,beginOwnerSetup,changeStaff,sessionHash,staffLogin} from './staff-accounts.js';
+import {canAccess} from '../src/staff-permissions.js';
 import {notifyPortal} from './portal-email.js';
 import {serviceStatuses,portalReferencePattern,storageReference} from '../src/portal-data.js';
+const teamActions = ['staff-create','staff-save','staff-toggle','staff-pin'];
+const setupActions = ['staff-setup-start','staff-setup-finish'];
+
+function requiredPermission(action) {
+ if (['list','detail','update','reply','note'].includes(action)) return 'requests';
+ if (['agenda','task-save'].includes(action)) return 'agenda';
+ if (['content','content-save'].includes(action)) return 'content';
+ if (action === 'quote-confirm-payment') return 'payments';
+ if (action.startsWith('quote')) return 'proposals';
+ return null;
+}
+
+async function accessState(db, hash) {
+ if (!db.staffAccess) return {installed:false, configured:false, profile:null};
+ try {
+  return {installed:true, ...(await db.staffAccess(hash))};
+ } catch (error) {
+  if (error.portalCode === 'PORTAL_DATABASE_SETUP_REQUIRED') return {installed:false, configured:false, profile:null};
+  throw error;
+ }
+}
+
 export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={}){return async function(req,res){
  privateHeaders(res);const send=(status,body)=>res.status(status).json(body);const action=String(req.query?.action||'session');
  if(!['GET','POST'].includes(req.method)){res.setHeader('Allow','GET, POST');return send(405,{error:'Método no permitido.'});}
  if(req.method==='POST'&&!sameOrigin(req))return send(403,{error:'Origen de solicitud no permitido.'});
  const issues=[...portalConfigurationIssues(env),...adminConfigurationIssues(env)];
  if(issues.length)return send(503,{configured:false,code:'PORTAL_CONFIGURATION_REQUIRED',issues,error:'Falta completar la configuración:\n'+issues.map(issue=>'• '+issue.message).join('\n')+'\nCorrige estas variables en Vercel → Production y haz Redeploy.'});
- const db=store||makePortalStore(env);
+ const base=store||makePortalStore(env);
  try{
-  if(action==='session'&&req.method==='GET')return send(isAdmin(req,env)?200:401,{authenticated:isAdmin(req,env)});
+  const token=adminToken(req), hash=token?sessionHash(token,env):null;
+  const {installed,configured,profile}=await accessState(base,hash);
+  const legacy=!configured&&isAdmin(req,env);
+  const session={authenticated:Boolean(profile||legacy),mode:configured?'pin':'legacy',setupAvailable:installed&&!configured,profile};
+  if(action==='session'&&req.method==='GET')return send(session.authenticated?200:401,session);
   if(action==='login'&&req.method==='POST'){
-   const data=readJson(req);await db.limit('admin-login',requestIp(req),5,900);await db.limit('admin-login-global','all',100,900);
+   const data=readJson(req);
+   if(configured){
+    const access=await staffLogin(base,data,env,requestIp(req));
+    res.setHeader('Set-Cookie',sessionCookie(req,env,access.token));
+    return send(200,{...session,authenticated:true,profile:access.profile});
+   }
+   await base.limit('admin-login',requestIp(req),5,900);await base.limit('admin-login-global','all',100,900);
    if(!passwordMatches(data.password,env))return send(401,{error:'Contraseña incorrecta.'});
-   res.setHeader('Set-Cookie',sessionCookie(req,env,sessionValue(env)));return send(200,{authenticated:true});
+   res.setHeader('Set-Cookie',sessionCookie(req,env,sessionValue(env)));
+   return send(200,{...session,authenticated:true});
   }
-  if(!isAdmin(req,env))return send(401,{error:'La sesión expiró. Vuelve a iniciar sesión.'});
-  if(action==='logout'&&req.method==='POST'){readJson(req);res.setHeader('Set-Cookie',sessionCookie(req,env));return send(200,{authenticated:false});}
+  if(!session.authenticated)return send(401,{error:'La sesión expiró. Vuelve a iniciar sesión.'});
+  if(action==='logout'&&req.method==='POST'){
+   readJson(req);
+   if(profile)await base.closeStaffSession(hash);
+   res.setHeader('Set-Cookie',sessionCookie(req,env));
+   return send(200,{authenticated:false});
+  }
+
+  if(setupActions.includes(action)&&req.method==='POST'){
+   if(!legacy||!installed)return send(403,{error:'La activación inicial del equipo no está disponible.'});
+   const data=readJson(req);
+   await base.limit('staff-setup-ip',requestIp(req),8,900);
+   await base.limit('staff-setup-global','all',15,900);
+   if(action==='staff-setup-start'){
+    if(!passwordMatches(data.password,env))return send(401,{error:'Contraseña incorrecta.'});
+    return send(200,await beginOwnerSetup(base,data.setupKey,env,token));
+   }
+   const access=await activateOwner(base,data,env,token);
+   res.setHeader('Set-Cookie',sessionCookie(req,env,access.token));
+   return send(200,{authenticated:true,mode:'pin',setupAvailable:false,profile:access.profile});
+  }
+
+  if(action==='staff-directory'||action==='staff-history'||teamActions.includes(action)){
+   if(!profile?.owner)return send(403,{error:'Gestionar el equipo requiere la cuenta del jefe.'});
+   if(action==='staff-directory'&&req.method==='GET')return send(200,{accounts:await base.staffDirectory()});
+   if(action==='staff-history'&&req.method==='GET'){
+    const page=Math.max(0,Math.min(10000,parseInt(req.query?.page,10)||0));
+    const events=await base.staffHistory(page);
+    return send(200,{events:events.slice(0,50),page,hasMore:events.length>50});
+   }
+   if(teamActions.includes(action)&&req.method==='POST')return send(200,await changeStaff(base,hash,action,readJson(req),env));
+   return send(405,{error:'Acción o método no permitido.'});
+  }
+
+  const permission=requiredPermission(action);
+  if(permission&&!canAccess(profile,permission))return send(403,{error:'Tu cuenta no tiene acceso a esta opción.'});
+  const db=profile?{...base,...base.asStaff(hash)}:base;
+  const signature=profile?{staffName:profile.name,staffRole:profile.title}:null;
   if(action==='list'&&req.method==='GET'){
    const kind=['order','ticket'].includes(req.query?.kind)?req.query.kind:'',status=serviceStatuses.some(s=>s.id===req.query?.status)?req.query.status:'';
    const rawSearch=String(req.query?.search||'').replace(/[^\p{L}\p{N} @._+-]/gu,'').slice(0,80),search=/^(?:JC-)?\d{4,8}$/i.test(rawSearch)?storageReference(rawSearch.toUpperCase()):rawSearch,page=Math.max(0,Math.min(10000,parseInt(req.query?.page,10)||0));
@@ -39,9 +110,9 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
   const reference=storageReference(String(req.query?.reference||'').trim().toUpperCase());if(!portalReferencePattern.test(reference))return send(400,{error:'Referencia no válida.'});
   if(action==='detail'&&req.method==='GET'){const entry=await db.find(reference);if(!entry)return send(404,{error:'No encontramos esa solicitud.'});return send(200,{entry:adminEntry(entry),messages:await db.messages(reference)});}
   if(req.method==='GET'&&action==='quotes')return send(200,{quotes:await db.quotes(reference)});
-  if(req.method==='POST'&&['quote-save','quote-send','quote-resend','quote-withdraw','quote-confirm-payment'].includes(action))return send(200,await administerQuote(action,reference,readJson(req,70000),{db,env,notifier}));
+  if(req.method==='POST'&&['quote-save','quote-send','quote-resend','quote-withdraw','quote-confirm-payment'].includes(action))return send(200,await administerQuote(action,reference,{...readJson(req,70000),...signature},{db,env,notifier}));
   if(req.method!=='POST'||!['update','reply','note'].includes(action))return send(405,{error:'Acción o método no permitido.'});
-  const data=readJson(req);if(!Number.isInteger(data.version)||data.version<1)return send(400,{error:'Recarga el registro antes de modificarlo.'});
+  const data={...readJson(req),...signature};if(!Number.isInteger(data.version)||data.version<1)return send(400,{error:'Recarga el registro antes de modificarlo.'});
   let payload={};
   const message=typeof data.message==='string'?data.message.trim():'';
   if(message.length>3000)return send(400,{error:'El mensaje admite hasta 3000 caracteres.'});

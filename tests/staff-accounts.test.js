@@ -1,0 +1,137 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHmac,randomUUID} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import {makeAdminHandler} from '../server/admin.js';
+import {staffStore} from '../server/managed-store.js';
+import {env,fixture} from './managed-fixture.js';
+import {panamaDate} from '../src/proposals.js';
+
+function oneTimeCode(key,offset=0){
+ const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+ const bits=Array.from(key,character=>alphabet.indexOf(character).toString(2).padStart(5,'0')).join('');
+ const secret=Buffer.from(bits.match(/.{8}/g).map(byte=>parseInt(byte,2)));
+ const counter=Buffer.alloc(8);
+ counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)+offset));
+ const digest=createHmac('sha1',secret).update(counter).digest();
+ return String((digest.readUInt32BE(digest.at(-1)&15)&0x7fffffff)%1_000_000).padStart(6,'0');
+}
+
+test('individual portal accounts enforce identity, permissions, audit and session revocation',async()=>{
+ const {pg,db,rpc,request,entry}=await fixture();
+ try{
+  await pg.exec(await readFile(new URL('../database/portal-agenda.sql',import.meta.url),'utf8'));
+  const migration=await readFile(new URL('../database/portal-staff-accounts.sql',import.meta.url),'utf8');
+  await pg.exec(migration);
+  const [{rows:[{clave_de_activacion:setupKey}]}]= (await pg.exec(migration)).slice(-1);
+  Object.assign(db,staffStore({rpc,request}));
+  const handler=makeAdminHandler({env,store:db,notifier:async()=> 'not_requested'});
+  const call=async(action,{method='GET',cookie='',body,query={},ip='203.0.113.2'}={})=>{
+   const headers={host:'fixture.test',origin:'https://fixture.test','content-type':'application/json',cookie,'x-forwarded-for':ip};
+   const response={setHeader(name,value){if(name==='Set-Cookie')this.cookie=value.split(';')[0];},status(code){this.code=code;return this;},json(data){this.data=data;}};
+   await handler({method,query:{action,...query},headers,body},response);
+   return response;
+  };
+  const post=(action,body,cookie,ip)=>call(action,{method:'POST',body,cookie,ip});
+  assert.equal((await call('session')).data.mode,'legacy');
+  const {cookie:legacy}=await post('login',{password:env.ADMIN_PASSWORD});
+  assert.ok(legacy);
+  assert.equal((await post('staff-setup-start',{password:env.ADMIN_PASSWORD},legacy)).code,401);
+  const setup=await post('staff-setup-start',{password:env.ADMIN_PASSWORD,setupKey},legacy);
+  assert.equal(setup.code,200);
+  assert.match(setup.data.pin,/^\d{8}$/);
+  assert.match(setup.data.key,/^[A-Z2-7]{32}$/);
+  const officer={username:'direccion',name:'Dirección Jey Cee',title:'Gerencia general'};
+  const code=oneTimeCode(setup.data.key);
+  const activated=await post('staff-setup-finish',{...officer,setup:setup.data.setup,code},legacy);
+  assert.equal(activated.code,200,JSON.stringify(activated.data));
+  const owner=activated.cookie;
+  assert.equal(activated.data.profile.owner,true);
+  assert.equal((await call('session',{cookie:legacy})).code,401);
+  assert.equal((await post('login',{password:env.ADMIN_PASSWORD})).code,401);
+  assert.equal((await post('login',{username:officer.username,pin:setup.data.pin})).code,401);
+  assert.equal((await post('login',{username:officer.username,pin:setup.data.pin,code})).code,401,'the enrollment code cannot be replayed');
+  const otherCode=oneTimeCode(setup.data.key,1);
+  assert.equal((await post('login',{username:officer.username,pin:setup.data.pin,code:otherCode})).code,200);
+
+  const newStaff=await post('staff-create',{
+   username:'persona.comercial',name:'Agente de prueba',title:'Asesora comercial',permissions:['agenda','proposals']
+  },owner);
+  assert.equal(newStaff.code,200,JSON.stringify(newStaff.data));
+  assert.match(newStaff.data.pin,/^\d{8}$/);
+  const person=newStaff.data.profile;
+  const directory=await call('staff-directory',{cookie:owner});
+  assert.deepEqual(directory.data.accounts[1],person);
+  assert.ok(!JSON.stringify(directory.data).includes('pin_hash'));
+  assert.ok(!JSON.stringify(directory.data).includes('two_factor'));
+
+  const signIn=pin=>post('login',{username:person.username,pin});
+  const {cookie:commercial}=await signIn(newStaff.data.pin);
+  assert.ok(commercial);
+  assert.equal((await call('session',{cookie:commercial})).data.profile.title,'Asesora comercial');
+  for(const action of ['staff-directory','staff-history','content']){
+   assert.equal((await call(action,{cookie:commercial})).code,403);
+  }
+  assert.equal((await call('list',{cookie:commercial})).code,200);
+  const item=await entry();
+  const query={reference:item.reference};
+  const send=await call('reply',{method:'POST',cookie:commercial,query,body:{
+   version:item.version,message:'Respuesta firmada',staffName:'Nombre falsificado',staffRole:'Gerencia'
+  }});
+  assert.equal(send.code,200,JSON.stringify(send.data));
+  const note=await call('note',{method:'POST',cookie:commercial,query,body:{version:send.data.entry.version,message:'Nota firmada'}});
+  assert.equal(note.code,200);
+  const messages=(await db.messages(item.reference)).filter(message=>message.author==='staff');
+  assert.deepEqual(messages.map(message=>[message.staff_name,message.staff_role]),[[person.name,person.title],[person.name,person.title]]);
+  assert.equal((await call('quote-confirm-payment',{method:'POST',query,cookie:commercial,body:{}})).code,403);
+  assert.equal((await call('quotes',{query,cookie:commercial})).code,200);
+  const draft=await call('quote-save',{method:'POST',query,cookie:commercial,body:{
+   id:randomUUID(),version:0,staffName:'Nombre falsificado',staffRole:'Gerencia',
+   document:{
+    title:'Propuesta comercial',summary:'Diseño para el cliente',items:[{description:'Diseño de cinco páginas',quantity:1,unitPriceCents:25000}],
+    taxBasisPoints:0,deliveryTime:'Cinco días hábiles',validUntil:panamaDate(new Date(Date.now()+86400000*5)),terms:'Entrega según alcance aprobado.'
+   }
+  }});
+  assert.equal(draft.code,200,JSON.stringify(draft.data));
+  const quote=await call('quote-send',{method:'POST',query,cookie:commercial,body:{id:draft.data.quote.id,version:draft.data.quote.version}});
+  assert.equal(quote.code,200,JSON.stringify(quote.data));
+  assert.equal(quote.data.quote.staff_name,person.name);
+
+  const task=await post('task-save',{
+   id:randomUUID(),version:0,title:'Seguimiento comercial',description:'',assignee:person.name,
+   kind:'task',priority:'normal',status:'pending',due_date:'2026-12-08',tags:['comercial']
+  },commercial);
+  assert.equal(task.code,200,JSON.stringify(task.data));
+  const history=await call('staff-history',{cookie:owner});
+  assert.ok(history.data.events.some(event=>event.actor_name===person.name&&event.action==='task-save'));
+  assert.ok(history.data.events.some(event=>event.actor_name===person.name&&event.action==='reply'));
+  assert.ok(history.data.events.some(event=>event.actor_name===person.name&&event.action==='quote-send'));
+
+  const edited=await post('staff-save',{...person,permissions:['agenda']},owner);
+  assert.equal(edited.code,200);
+  assert.equal((await call('list',{cookie:commercial})).code,403);
+  assert.equal((await call('agenda',{cookie:commercial,query:{from:'2026-12-07',to:'2026-12-13'}})).code,200);
+  const reset=await post('staff-pin',{id:person.id,version:edited.data.profile.version},owner);
+  assert.equal(reset.code,200);
+  assert.equal((await call('session',{cookie:commercial})).code,401);
+  assert.equal((await signIn(newStaff.data.pin)).code,401);
+  const reopened=await signIn(reset.data.pin);
+  assert.equal(reopened.code,200);
+  assert.equal((await post('logout',{},reopened.cookie)).code,200);
+  assert.equal((await call('session',{cookie:reopened.cookie})).code,401);
+  const concurrent=await signIn(reset.data.pin);
+  assert.equal(concurrent.code,200);
+  const disabled=await post('staff-toggle',{id:person.id,version:reset.data.profile.version,active:false},owner);
+  assert.equal(disabled.code,200);
+  assert.equal((await call('session',{cookie:concurrent.cookie})).code,401);
+  assert.equal((await signIn(reset.data.pin)).code,401);
+  for(let attempt=0;attempt<5;attempt++)assert.equal((await post('login',{username:'otro.usuario',pin:'01234567'},'',String(attempt))).code,401);
+  assert.equal((await post('login',{username:'otro.usuario',pin:'01234567'},'','otra-red')).code,429);
+
+  await pg.exec('set role anon');
+  await assert.rejects(pg.query('select * from public.portal_staff'),/permission denied/);
+  await assert.rejects(pg.query("select public.portal_staff_credential('direccion')"),/permission denied/);
+  await assert.rejects(pg.query("select public.portal_staff_create_setup_key()"),/permission denied/);
+  await pg.exec('reset role');
+ }finally{await pg.close();}
+});

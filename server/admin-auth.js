@@ -12,9 +12,14 @@ export function adminConfigured(env){return adminConfigurationIssues(env).length
 const sign=(value,env)=>createHmac('sha256',env.ADMIN_SESSION_SECRET).update('jeycee-admin-v1\0'+env.ADMIN_PASSWORD+'\0'+value).digest('base64url');
 export function passwordMatches(password,env){if(typeof password!=='string'||password.length>1024)return false;const salt='jeycee-admin-password-v1';return timingSafeEqual(scryptSync(password,salt,32),scryptSync(env.ADMIN_PASSWORD,salt,32));}
 export function sessionValue(env,now=Date.now()){const payload=Buffer.from(JSON.stringify({id:randomUUID(),issued:now,expires:now+lifetime*1000})).toString('base64url');return payload+'.'+sign(payload,env);}
+export function adminToken(req){
+ const cookie=String(req.headers.cookie||'').split(';').map(part=>part.trim()).find(part=>part.startsWith(cookieName+'='));
+ const token=cookie?.slice(cookieName.length+1)||'';
+ return token.length<=1024?token:'';
+}
 export function isAdmin(req,env,now=Date.now()){
  if(!adminConfigured(env))return false;
- try{const cookie=String(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith(cookieName+'='));const value=cookie?.slice(cookieName.length+1);if(!value||value.length>1024)return false;const [payload,signature,...extra]=value.split('.'),expected=sign(payload,env);if(extra.length||signature?.length!==expected.length||!timingSafeEqual(Buffer.from(signature),Buffer.from(expected)))return false;const data=JSON.parse(Buffer.from(payload,'base64url').toString());return Number.isFinite(data.issued)&&data.issued<=now&&data.expires===data.issued+lifetime*1000&&now<data.expires;}catch{return false;}
+ try{const value=adminToken(req);if(!value)return false;const [payload,signature,...extra]=value.split('.'),expected=sign(payload,env);if(extra.length||signature?.length!==expected.length||!timingSafeEqual(Buffer.from(signature),Buffer.from(expected)))return false;const data=JSON.parse(Buffer.from(payload,'base64url').toString());return Number.isFinite(data.issued)&&data.issued<=now&&data.expires===data.issued+lifetime*1000&&now<data.expires;}catch{return false;}
 }
 export function sessionCookie(req,env,value=''){const secure=env.VERCEL||env.NODE_ENV==='production'||req.headers['x-forwarded-proto']==='https';return `${cookieName}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${value?lifetime:0}${secure?'; Secure':''}`;}
 export function sameOrigin(req){try{return new URL(req.headers.origin).host===req.headers.host&&['https:','http:'].includes(new URL(req.headers.origin).protocol);}catch{return false;}}

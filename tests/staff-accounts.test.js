@@ -1,21 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createHmac,randomUUID} from 'node:crypto';
+import {randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {makeAdminHandler} from '../server/admin.js';
 import {staffStore} from '../server/managed-store.js';
+import {sessionHash} from '../server/staff-accounts.js';
 import {env,fixture} from './managed-fixture.js';
 import {panamaDate} from '../src/proposals.js';
-
-function oneTimeCode(key,offset=0){
- const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
- const bits=Array.from(key,character=>alphabet.indexOf(character).toString(2).padStart(5,'0')).join('');
- const secret=Buffer.from(bits.match(/.{8}/g).map(byte=>parseInt(byte,2)));
- const counter=Buffer.alloc(8);
- counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)+offset));
- const digest=createHmac('sha1',secret).update(counter).digest();
- return String((digest.readUInt32BE(digest.at(-1)&15)&0x7fffffff)%1_000_000).padStart(6,'0');
-}
 
 test('individual portal accounts enforce identity, permissions, audit and session revocation',async()=>{
  const {pg,db,rpc,request,entry}=await fixture();
@@ -36,34 +27,27 @@ test('individual portal accounts enforce identity, permissions, audit and sessio
   assert.equal((await call('session')).data.mode,'legacy');
   const {cookie:legacy}=await post('login',{password:env.ADMIN_PASSWORD});
   assert.ok(legacy);
-  assert.equal((await post('staff-setup-start',{password:env.ADMIN_PASSWORD},legacy)).code,401);
-  const setup=await post('staff-setup-start',{password:env.ADMIN_PASSWORD,setupKey},legacy);
-  assert.equal(setup.code,200);
-  assert.equal(Object.hasOwn(setup.data,'pin'),false);
-  assert.match(setup.data.key,/^[A-Z2-7]{32}$/);
-  const officer={username:'direccion',name:'Dirección Jey Cee',title:'Gerencia general'};
-  const code=oneTimeCode(setup.data.key);
   const ownerPin='074926';
-  const ownerSetup={...officer,setup:setup.data.setup,code};
+  const ownerSetup={name:'Dirección Jey Cee',title:'Gerencia general',password:env.ADMIN_PASSWORD,setupKey};
+  assert.equal((await post('staff-setup-finish',{...ownerSetup,pin:ownerPin,confirmPin:ownerPin,password:'incorrecta'},legacy)).code,401);
+  assert.equal((await post('staff-setup-finish',{...ownerSetup,pin:ownerPin,confirmPin:ownerPin,setupKey:''},legacy)).code,401);
   for(const invalidPin of ['12345','12345678','12A456']){
    const rejected=await post('staff-setup-finish',{...ownerSetup,pin:invalidPin,confirmPin:invalidPin},legacy);
    assert.equal(rejected.code,400);
    assert.match(rejected.data.error,/6 dígitos/);
   }
   assert.equal((await post('staff-setup-finish',{...ownerSetup,pin:ownerPin,confirmPin:'975420'},legacy)).code,400);
+  assert.equal((await post('staff-setup-finish',{...ownerSetup,pin:'123456',confirmPin:'123456'},legacy)).code,400);
   const activated=await post('staff-setup-finish',{...ownerSetup,pin:ownerPin,confirmPin:ownerPin},legacy);
   assert.equal(activated.code,200,JSON.stringify(activated.data));
   const owner=activated.cookie;
   assert.equal(activated.data.profile.owner,true);
   assert.equal((await call('session',{cookie:legacy})).code,401);
   assert.equal((await post('login',{password:env.ADMIN_PASSWORD})).code,401);
-  assert.equal((await post('login',{username:officer.username,pin:ownerPin})).code,401);
-  assert.equal((await post('login',{username:officer.username,pin:ownerPin,code})).code,401,'the enrollment code cannot be replayed');
-  const otherCode=oneTimeCode(setup.data.key,1);
-  assert.equal((await post('login',{username:officer.username,pin:ownerPin,code:otherCode})).code,200);
+  assert.equal((await post('login',{pin:ownerPin})).code,200);
 
   const newStaff=await post('staff-create',{
-   username:'persona.comercial',name:'Agente de prueba',title:'Asesora comercial',permissions:['agenda','proposals']
+   name:'Agente de prueba',title:'Asesora comercial',permissions:['agenda','proposals']
   },owner);
   assert.equal(newStaff.code,200,JSON.stringify(newStaff.data));
   assert.match(newStaff.data.pin,/^\d{8}$/);
@@ -71,11 +55,24 @@ test('individual portal accounts enforce identity, permissions, audit and sessio
   const directory=await call('staff-directory',{cookie:owner});
   assert.deepEqual(directory.data.accounts[1],person);
   assert.ok(!JSON.stringify(directory.data).includes('pin_hash'));
-  assert.ok(!JSON.stringify(directory.data).includes('two_factor'));
+  assert.ok(!JSON.stringify(directory.data).includes('pin_lookup'));
+  assert.ok(!JSON.stringify(directory.data).includes('username'));
 
-  const signIn=pin=>post('login',{username:person.username,pin});
+  // An account created on the previous schema keeps its current PIN and receives a lookup on first use.
+  await pg.query('update public.portal_staff set pin_lookup=null where id=$1',[person.id]);
+  await pg.exec(migration);
+  let loginAttempt=0;
+  const signIn=pin=>post('login',{pin},'', '198.51.100.'+(++loginAttempt));
   const {cookie:commercial}=await signIn(newStaff.data.pin);
   assert.ok(commercial);
+  const stored=await pg.query('select pin_lookup,pin_hash from public.portal_staff where id=$1',[person.id]);
+  assert.match(stored.rows[0].pin_lookup,/^[a-f0-9]{64}$/);
+  const ownerHash=sessionHash(owner.split('=')[1],env);
+  const credential={pin:stored.rows[0].pin_hash,lookup:stored.rows[0].pin_lookup};
+  assert.deepEqual(await db.changeStaff(ownerHash,'staff-create',{
+   id:randomUUID(),name:'Otra cuenta',title:'Soporte',permissions:['requests'],...credential
+  }),{pin_conflict:true});
+  assert.deepEqual(await db.changeStaff(ownerHash,'staff-pin',{id:person.id,version:person.version,...credential}),{pin_conflict:true});
   assert.equal((await call('session',{cookie:commercial})).data.profile.title,'Asesora comercial');
   for(const action of ['staff-directory','staff-history','content']){
    assert.equal((await call(action,{cookie:commercial})).code,403);
@@ -133,12 +130,12 @@ test('individual portal accounts enforce identity, permissions, audit and sessio
   assert.equal(disabled.code,200);
   assert.equal((await call('session',{cookie:concurrent.cookie})).code,401);
   assert.equal((await signIn(reset.data.pin)).code,401);
-  for(let attempt=0;attempt<5;attempt++)assert.equal((await post('login',{username:'otro.usuario',pin:'01234567'},'',String(attempt))).code,401);
-  assert.equal((await post('login',{username:'otro.usuario',pin:'01234567'},'','otra-red')).code,429);
+  for(let attempt=0;attempt<5;attempt++)assert.equal((await post('login',{pin:'894172'},'','203.0.113.9')).code,401);
+  assert.equal((await post('login',{pin:'894172'},'','203.0.113.9')).code,429);
 
   await pg.exec('set role anon');
   await assert.rejects(pg.query('select * from public.portal_staff'),/permission denied/);
-  await assert.rejects(pg.query("select public.portal_staff_credential('direccion')"),/permission denied/);
+  await assert.rejects(pg.query("select public.portal_staff_pin_credential('0')"),/permission denied/);
   await assert.rejects(pg.query("select public.portal_staff_create_setup_key()"),/permission denied/);
   await pg.exec('reset role');
  }finally{await pg.close();}

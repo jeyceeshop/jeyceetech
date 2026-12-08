@@ -171,7 +171,7 @@ export async function initAdmin({demo=false}={}){
     staffPanel??=initStaffPanel(panel,request);
     staffPanel();
    }else if(!staffPanel){
-    initStaffSetup(panel,request,result=>start(result,'staff'));
+    initStaffSetup(panel,request,result=>start(result,'staff'),session.pinOnly);
     staffPanel=true;
    }
   };
@@ -370,7 +370,7 @@ export async function initAdmin({demo=false}={}){
  try{await start(await request('session'));}
  catch(error){
   showLogin(error.mode,error.status===401
-   ?error.mode==='pin'?'Entra con el usuario y PIN de tu cuenta.':'Introduce tu contraseña para continuar.'
+   ?error.mode==='pin'?'Introduce tu PIN para continuar.':'Introduce tu contraseña para continuar.'
    :error.message);
  }
 }

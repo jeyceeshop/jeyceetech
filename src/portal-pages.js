@@ -21,13 +21,8 @@ export function adminPage(demo=false){
       <button class="button light" type="submit">Iniciar sesión <span aria-hidden="true">↗</span></button>
      </form>
      <form id="admin-pin-login" data-portal-form hidden>
-      <label>Usuario<input name="username" required autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40"></label>
       <label>PIN<input type="password" name="pin" inputmode="numeric" pattern="(?:[0-9]{6}|[0-9]{8})" required autocomplete="current-password" maxlength="8" aria-describedby="admin-login-status"></label>
       <button type="button" class="portal-small-button" data-reveal="pin" aria-pressed="false">Mostrar PIN</button>
-      <details class="staff-second-factor">
-       <summary>Código de autenticación del jefe</summary>
-       <label>Código de la aplicación<input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"></label>
-      </details>
       <button class="button light" type="submit">Iniciar sesión <span aria-hidden="true">↗</span></button>
      </form>
      <p id="admin-login-status" role="status">Comprobando acceso…</p>

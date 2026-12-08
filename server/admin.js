@@ -4,12 +4,12 @@ import {contentPatch,resolveContent} from '../src/content-schema.js';
 import {administerQuote} from './proposals.js';
 import {adminConfigurationIssues,adminToken,passwordMatches,sessionValue,isAdmin,sessionCookie,sameOrigin,readJson,privateHeaders} from './admin-auth.js';
 import {makePortalStore,portalConfigurationIssues,requestIp,adminEntry,trackingLink} from './portal-store.js';
-import {activateOwner,beginOwnerSetup,changeStaff,sessionHash,staffLogin} from './staff-accounts.js';
+import {activateOwner,changeStaff,sessionHash,staffLogin} from './staff-accounts.js';
 import {canAccess} from '../src/staff-permissions.js';
 import {notifyPortal} from './portal-email.js';
 import {serviceStatuses,portalReferencePattern,storageReference} from '../src/portal-data.js';
 const teamActions = ['staff-create','staff-save','staff-toggle','staff-pin'];
-const setupActions = ['staff-setup-start','staff-setup-finish'];
+const pinSetupMessage = 'Ejecuta la versión actual de database/portal-staff-accounts.sql en Supabase para habilitar el acceso con PIN.';
 
 function requiredPermission(action) {
  if (['list','detail','update','reply','note'].includes(action)) return 'requests';
@@ -39,13 +39,14 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
  const base=store||makePortalStore(env);
  try{
   const token=adminToken(req), hash=token?sessionHash(token,env):null;
-  const {installed,configured,profile}=await accessState(base,hash);
+  const {installed,configured,profile,pin_only:pinOnly}=await accessState(base,hash);
   const legacy=!configured&&isAdmin(req,env);
-  const session={authenticated:Boolean(profile||legacy),mode:configured?'pin':'legacy',setupAvailable:installed&&!configured,profile};
+  const session={authenticated:Boolean(profile||legacy),mode:configured?'pin':'legacy',setupAvailable:installed&&!configured,pinOnly:pinOnly===true,profile};
   if(action==='session'&&req.method==='GET')return send(session.authenticated?200:401,session);
   if(action==='login'&&req.method==='POST'){
    const data=readJson(req);
    if(configured){
+    if(!pinOnly)return send(503,{error:pinSetupMessage});
     const access=await staffLogin(base,data,env,requestIp(req));
     res.setHeader('Set-Cookie',sessionCookie(req,env,access.token));
     return send(200,{...session,authenticated:true,profile:access.profile});
@@ -63,18 +64,16 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
    return send(200,{authenticated:false});
   }
 
-  if(setupActions.includes(action)&&req.method==='POST'){
+  if(action==='staff-setup-finish'&&req.method==='POST'){
    if(!legacy||!installed)return send(403,{error:'La activación inicial del equipo no está disponible.'});
+   if(!pinOnly)return send(503,{error:pinSetupMessage});
    const data=readJson(req);
    await base.limit('staff-setup-ip',requestIp(req),8,900);
    await base.limit('staff-setup-global','all',15,900);
-   if(action==='staff-setup-start'){
-    if(!passwordMatches(data.password,env))return send(401,{error:'Contraseña incorrecta.'});
-    return send(200,await beginOwnerSetup(base,data.setupKey,env,token));
-   }
-   const access=await activateOwner(base,data,env,token);
+   if(!passwordMatches(data.password,env))return send(401,{error:'Contraseña incorrecta.'});
+   const access=await activateOwner(base,data,env);
    res.setHeader('Set-Cookie',sessionCookie(req,env,access.token));
-   return send(200,{authenticated:true,mode:'pin',setupAvailable:false,profile:access.profile});
+   return send(200,{authenticated:true,mode:'pin',setupAvailable:false,pinOnly:true,profile:access.profile});
   }
 
   if(action==='staff-directory'||action==='staff-history'||teamActions.includes(action)){
@@ -85,7 +84,10 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
     const events=await base.staffHistory(page);
     return send(200,{events:events.slice(0,50),page,hasMore:events.length>50});
    }
-   if(teamActions.includes(action)&&req.method==='POST')return send(200,await changeStaff(base,hash,action,readJson(req),env));
+   if(teamActions.includes(action)&&req.method==='POST'){
+    if(!pinOnly)return send(503,{error:pinSetupMessage});
+    return send(200,await changeStaff(base,hash,action,readJson(req),env));
+   }
    return send(405,{error:'Acción o método no permitido.'});
   }
 

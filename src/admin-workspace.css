@@ -376,9 +376,6 @@ body:has(.admin-view) > main.inner-page {
 
 .admin-sign-in-card form[hidden] { display: none; }
 
-.staff-second-factor { width: 100%; }
-.staff-second-factor summary { color: var(--desk-muted); cursor: pointer; }
-.staff-second-factor label { padding-top: 10px; }
 
 .admin-profile {
   display: grid;

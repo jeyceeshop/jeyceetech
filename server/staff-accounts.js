@@ -1,34 +1,24 @@
-import {
- createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomInt, randomUUID, scrypt, timingSafeEqual
-} from 'node:crypto';
+import {createHash,createHmac,randomBytes,randomInt,randomUUID,scrypt,timingSafeEqual} from 'node:crypto';
 import {promisify} from 'node:util';
 import {staffPermissions} from '../src/staff-permissions.js';
 
 const derive = promisify(scrypt);
-const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-const usernamePattern = /^[a-z0-9][a-z0-9._-]{2,39}$/;
 const ownerPinPattern = /^\d{6}$/;
 const generatedPinPattern = /^\d{8}$/;
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
-const stepDuration = 30_000;
+const commonOwnerPins = new Set(['000001','000007','100000','101010','112233','121212','123123','123321','159753','258025','654321']);
 
 export function staffError(message, status = 400) {
  return Object.assign(Error(message), {status});
 }
 
-export function normalizeUsername(value) {
- return typeof value === 'string' ? value.trim().toLowerCase().slice(0, 100) : '';
-}
-
 function profileFields(data) {
- const username = normalizeUsername(data.username);
  const name = typeof data.name === 'string' ? data.name.trim() : '';
  const title = typeof data.title === 'string' ? data.title.trim() : '';
- if (!usernamePattern.test(username)) throw staffError('Usa de 3 a 40 letras sin tildes, números, puntos, guiones o guiones bajos para el usuario.');
  if (name.length < 2 || name.length > 80 || title.length < 2 || title.length > 100 || /[\p{Cc}]/u.test(name + title)) {
-  throw staffError('Revisa el nombre y el cargo de la cuenta.');
+  throw staffError('Revisa el nombre y el cargo o departamento de la cuenta.');
  }
- return {username, name, title};
+ return {name, title};
 }
 
 function selectedPermissions(list) {
@@ -41,7 +31,7 @@ function selectedPermissions(list) {
  return [...grants];
 }
 
-function keyed(env, purpose, material = '') {
+function keyed(env, purpose, material) {
  return createHmac('sha256', env.ADMIN_SESSION_SECRET).update('jeycee-staff:' + purpose + '\0' + material).digest();
 }
 
@@ -49,94 +39,32 @@ export function sessionHash(token, env) {
  return keyed(env, 'session', token).toString('hex');
 }
 
-function seal(value, env, purpose) {
- const iv = randomBytes(12);
- const cipher = createCipheriv('aes-256-gcm', keyed(env, purpose), iv);
- const body = Buffer.concat([cipher.update(JSON.stringify(value)), cipher.final()]);
- return Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64url');
+function pinLookup(pin, env) {
+ return keyed(env, 'pin-lookup', pin).toString('hex');
 }
 
-function unseal(value, env, purpose) {
- if (typeof value !== 'string' || value.length > 1024) return null;
- try {
-  const buffer = Buffer.from(value, 'base64url');
-  const cipher = createDecipheriv('aes-256-gcm', keyed(env, purpose), buffer.subarray(0, 12));
-  cipher.setAuthTag(buffer.subarray(12, 28));
-  return JSON.parse(Buffer.concat([cipher.update(buffer.subarray(28)), cipher.final()]));
- } catch {
-  return null;
- }
-}
-
-function base32(bytes) {
- let buffer = 0;
- let bits = 0;
- let result = '';
- for (const byte of bytes) {
-  buffer = (buffer << 8) | byte;
-  bits += 8;
-  while (bits >= 5) {
-   bits -= 5;
-   result += alphabet[(buffer >>> bits) & 31];
-  }
- }
- return result;
-}
-
-function otp(secret, step) {
- const key = Buffer.alloc(20);
- let buffer = 0;
- let bits = 0;
- let index = 0;
- for (const char of secret) {
-  buffer = (buffer << 5) | alphabet.indexOf(char);
-  bits += 5;
-  if (bits >= 8) {
-   bits -= 8;
-   key[index++] = (buffer >>> bits) & 255;
-  }
- }
- const counter = Buffer.alloc(8);
- counter.writeBigUInt64BE(BigInt(step));
- const digest = createHmac('sha1', key).update(counter).digest();
- const offset = digest.at(-1) & 15;
- return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0');
-}
-
-function verifiedStep(secret, code, now) {
- if (!secret || typeof code !== 'string' || !/^\d{6}$/.test(code)) return null;
- const step = Math.floor(now / stepDuration);
- return [step, step - 1, step + 1].find(candidate => timingSafeEqual(Buffer.from(otp(secret, candidate)), Buffer.from(code))) ?? null;
-}
-
-const generatePin = () => String(randomInt(100_000_000)).padStart(8, '0');
-
-async function pinDigest(pin, salt, env) {
+function pinDigest(pin, salt, env) {
  return derive(keyed(env, 'pin', pin), salt, 32);
 }
 
-async function newPin(pin, env) {
+async function newCredential(pin, env) {
  const salt = randomBytes(16).toString('hex');
- return salt + '.' + (await pinDigest(pin, salt, env)).toString('hex');
+ const digest = await pinDigest(pin, salt, env);
+ return {pin: salt + '.' + digest.toString('hex'), lookup: pinLookup(pin, env)};
 }
 
 async function validPin(pin, stored, env) {
- if (typeof pin !== 'string' || (!ownerPinPattern.test(pin) && !generatedPinPattern.test(pin))) return false;
- const [salt, hash] = (stored || '00000000000000000000000000000000.' + '0'.repeat(64)).split('.');
+ const [salt, hash] = stored.split('.');
  return timingSafeEqual(Buffer.from(hash, 'hex'), await pinDigest(pin, salt, env));
 }
 
-export async function beginOwnerSetup(db, setupKey, env, legacyToken, now = Date.now()) {
- const keyInput = typeof setupKey === 'string' ? setupKey.trim().toLowerCase() : '';
- const setupHash = uuid.test(keyInput) ? createHash('sha256').update(keyInput).digest('hex') : '';
- if (!setupHash || !await db.verifyStaffSetupKey(setupHash)) {
-  throw staffError('La clave de activación es incorrecta o venció. Genera una desde el SQL Editor de Supabase.', 401);
+async function legacyMatches(db, pin, env, includeInactive = false) {
+ const candidates = await db.legacyPins(pin.length === 6, includeInactive);
+ const matches = [];
+ for (const candidate of candidates) {
+  if (await validPin(pin, candidate.pin_hash, env)) matches.push(candidate);
  }
- const key = base32(randomBytes(20));
- return {
-  key,
-  setup: seal({key, setupHash, forSession: sessionHash(legacyToken, env), expires: now + 15 * 60_000}, env, 'setup')
- };
+ return matches;
 }
 
 function newSession(env) {
@@ -144,46 +72,51 @@ function newSession(env) {
  return {token, hash: sessionHash(token, env)};
 }
 
-export async function activateOwner(db, data, env, legacyToken, now = Date.now()) {
+export async function activateOwner(db, data, env) {
  const identity = profileFields(data);
- const setup = unseal(data.setup, env, 'setup');
- if (!setup || setup.expires <= now || setup.forSession !== sessionHash(legacyToken, env)) {
-  throw staffError('La configuración venció. Inicia la activación de nuevo.');
+ const {pin,confirmPin} = data;
+ if (typeof pin !== 'string' || !ownerPinPattern.test(pin)) throw staffError('Elige un PIN de exactamente 6 dígitos.');
+ if (pin !== confirmPin) throw staffError('Los dos PIN deben coincidir.');
+ const weak = /^(\d)\1{5}$/.test(pin) || '0123456789012345'.includes(pin) || '9876543210987654'.includes(pin);
+ if (weak || commonOwnerPins.has(pin)) throw staffError('Elige un PIN menos predecible. Evita números repetidos y secuencias.');
+ const key = typeof data.setupKey === 'string' ? data.setupKey.trim().toLowerCase() : '';
+ const setupHash = uuid.test(key) ? createHash('sha256').update(key).digest('hex') : '';
+ if (!setupHash || !await db.verifyStaffSetupKey(setupHash)) {
+  throw staffError('La clave de activación es incorrecta o venció. Genera una desde el SQL Editor de Supabase.', 401);
  }
- // A setup already open before the deploy may still contain its previously issued PIN.
- const legacyPin = data.pin === undefined && data.confirmPin === undefined && setup.pin;
- const pin = legacyPin || data.pin;
- if (!legacyPin) {
-  if (typeof pin !== 'string' || !ownerPinPattern.test(pin)) throw staffError('Elige un PIN de exactamente 6 dígitos.');
-  if (pin !== data.confirmPin) throw staffError('Los dos PIN deben coincidir.');
- }
- const step = verifiedStep(setup.key, data.code, now);
- if (step === null) throw staffError('El código de la aplicación no coincide.', 401);
+ if ((await legacyMatches(db,pin,env,true)).length) throw staffError('Ese PIN ya está reservado. Elige otro.', 409);
+
  const {token, hash} = newSession(env);
- const profile = await db.createOwner({
-  ...identity, id: randomUUID(), pin: await newPin(pin, env),
-  twoFactor: seal(setup.key, env, 'authenticator'), step, hash, setupHash: setup.setupHash
- });
- if (profile?.setup_expired) throw staffError('La clave de activación venció. Genera otra en Supabase y empieza de nuevo.', 409);
- if (!profile || profile.conflict) throw staffError('La cuenta del jefe ya está activa o ese usuario está ocupado.', 409);
+ const profile = await db.createOwner({...identity, id: randomUUID(), ...await newCredential(pin,env), hash, setupHash});
+ if (profile?.setup_expired) throw staffError('La clave de activación venció. Genera otra en Supabase y vuelve a intentarlo.', 409);
+ if (profile?.pin_conflict) throw staffError('Ese PIN ya está reservado. Elige otro.', 409);
+ if (!profile || profile.conflict) throw staffError('La cuenta del jefe ya está activa.', 409);
  return {token, profile};
 }
 
-export async function staffLogin(db, data, env, ip, now = Date.now()) {
- const username = normalizeUsername(data.username);
- await db.limit('staff-login-ip', ip, 15, 900);
- await db.limit('staff-login-global', 'all', 150, 900);
- await db.limit('staff-login-account', username, 5, 900);
- const profile = usernamePattern.test(username) ? await db.staffCredential(username) : null;
- const pinMatches = await validPin(data.pin, profile?.pin_hash, env);
- const invalid = () => staffError('Usuario, PIN o código de autenticación incorrecto.', 401);
- if (!pinMatches || !profile || (!profile.owner && !generatedPinPattern.test(data.pin))) throw invalid();
- const step = profile.owner ? verifiedStep(unseal(profile.two_factor, env, 'authenticator'), data.code, now) : null;
- if (profile.owner && step === null) throw invalid();
+export async function staffLogin(db, data, env, ip) {
+ const {pin} = data;
+ const longPin = typeof pin === 'string' && generatedPinPattern.test(pin);
+ const group = longPin ? 'long' : 'short';
+ await db.limit('staff-pin-' + group + '-ip', ip, longPin ? 20 : 5, 900);
+ const invalid = () => staffError('PIN incorrecto o cuenta desactivada.', 401);
+ if (typeof pin !== 'string' || (!longPin && !ownerPinPattern.test(pin))) throw invalid();
+ await db.limit('staff-pin-global', group, longPin ? 100 : 15, 900);
+
+ const lookup = pinLookup(pin, env);
+ let account = await db.staffPinCredential(lookup);
+ if (account) {
+  if (!await validPin(pin, account.pin_hash, env)) throw invalid();
+ } else {
+  const matches = await legacyMatches(db,pin,env);
+  if (matches.length !== 1) throw invalid();
+  [account] = matches;
+ }
+
  const {token, hash} = newSession(env);
- const current = await db.openStaffSession(profile.id, profile.version, hash, step);
- if (!current) throw invalid();
- return {token, profile:current};
+ const profile = await db.openStaffSession(account.id, account.version, hash, lookup);
+ if (!profile) throw invalid();
+ return {token, profile};
 }
 
 export async function changeStaff(db, token, action, data, env) {
@@ -195,15 +128,21 @@ export async function changeStaff(db, token, action, data, env) {
  const identity = isNew || action === 'staff-save' ? {
   ...profileFields(data), permissions: selectedPermissions(data.permissions)
  } : {};
- const pin = isNew || reset ? generatePin() : null;
  const changes = {
   ...identity, id: isNew ? randomUUID() : data.id, version: isNew ? 0 : data.version,
-  ...(pin !== null ? {pin: await newPin(pin, env)} : {}),
   ...(action === 'staff-toggle' ? {active: data.active === true} : {})
  };
- const result = await db.changeStaff(token, action, changes);
- if (result?.forbidden) throw staffError('Tu cuenta no tiene acceso a esta opción.', 403);
- if (result?.conflict) throw staffError('Ese usuario ya existe o la cuenta cambió. Recarga la lista.', 409);
- if (!result) throw staffError('No encontramos esa cuenta del equipo.', 404);
- return {profile: result, ...(pin !== null ? {pin} : {})};
+
+ for (let attempt = 0; attempt < 5; attempt++) {
+  const pin = isNew || reset ? String(randomInt(100_000_000)).padStart(8,'0') : null;
+  if (pin && (await legacyMatches(db,pin,env,true)).length) continue;
+  const credential = pin ? await newCredential(pin,env) : {};
+  const result = await db.changeStaff(token, action, {...changes,...credential});
+  if (result?.pin_conflict) continue;
+  if (result?.forbidden) throw staffError('Tu cuenta no tiene acceso a esta opción.', 403);
+  if (result?.conflict) throw staffError('La cuenta cambió. Recarga la lista.', 409);
+  if (!result) throw staffError('No encontramos esa cuenta del equipo.', 404);
+  return {profile: result, ...(pin ? {pin} : {})};
+ }
+ throw staffError('No pudimos asignar un PIN único. Vuelve a intentarlo.', 409);
 }

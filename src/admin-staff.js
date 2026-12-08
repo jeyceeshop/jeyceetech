@@ -22,9 +22,7 @@ const activityLabels={
 
 const identityFields=account=>`
  <label>Nombre completo<input name="name" autocomplete="off" required minlength="2" maxlength="80" value="${esc(account?.name)}"></label>
- <label>Cargo<input name="title" autocomplete="off" required minlength="2" maxlength="100" value="${esc(account?.title)}"></label>
- <label>Usuario<input name="username" autocomplete="off" autocapitalize="none" spellcheck="false" required
-  minlength="3" maxlength="40" pattern="[a-z0-9][a-z0-9._\\-]{2,39}" placeholder="Ej. nombre.apellido" value="${esc(account?.username)}"></label>`;
+ <label>Cargo o departamento<input name="title" autocomplete="off" required minlength="2" maxlength="100" value="${esc(account?.title)}"></label>`;
 
 function bindForm(container, work) {
  const form=container.querySelector('form');
@@ -41,42 +39,23 @@ function bindForm(container, work) {
  return form;
 }
 
-export function initStaffSetup(panel,request,onActivated) {
+export function initStaffSetup(panel,request,onActivated,pinOnly) {
  panel.innerHTML=`<div class="admin-page-heading"><div><h1>Activa el acceso del equipo</h1>
-  <p>Configura la cuenta del jefe para gestionar los accesos. Después, cada integrante entrará con su usuario y su PIN.</p></div></div>
-  <div data-owner-flow></div>`;
- const flow=panel.querySelector('[data-owner-flow]');
- flow.innerHTML=`<form data-portal-form>
-  <label>Confirma la contraseña actual<input name="password" type="password" required maxlength="1024" autocomplete="current-password"></label>
-  <label>Clave de activación de Supabase<input name="setupKey" type="password" required maxlength="48" autocomplete="off"></label>
-  <p class="form-note">Usa la clave que devolvió el SQL Editor al ejecutar la migración de cuentas.</p>
-  <p role="status"></p>
-  <button class="button light" type="submit">Preparar mi cuenta</button>
- </form>`;
- bindForm(flow,async data=>{
-  const {setup,key}=await request('staff-setup-start',{},data);
-  flow.innerHTML=`<form data-portal-form>
+  <p>Configura la cuenta del jefe para administrar los accesos mediante PIN.</p></div></div>
+  ${pinOnly?`<div data-owner-flow><form data-portal-form>
    ${identityFields()}
    <div class="form-row">
     <label>PIN personal de 6 dígitos<input name="pin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{6}" maxlength="6" required></label>
     <label>Confirma tu PIN<input name="confirmPin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{6}" maxlength="6" required></label>
    </div>
-   <div class="staff-credential">
-    <div><strong>Clave de tu aplicación de autenticación</strong><code>${esc(key)}</code></div>
-   </div>
-   <p class="form-note">En tu aplicación de autenticación, agrega manualmente una cuenta Jey Cee de tipo «basada en tiempo» con la clave indicada.</p>
-   <label>Código de la aplicación<input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
-   <label class="portal-check"><input type="checkbox" required> Guardé mi PIN y configuré la aplicación.</label>
+   <p class="form-note">Para tu PIN personal, elige una combinación que sea difícil de adivinar.</p>
+   <label>Confirma la contraseña actual<input name="password" type="password" required maxlength="1024" autocomplete="current-password"></label>
+   <label>Clave de activación de Supabase<input name="setupKey" type="password" required maxlength="48" autocomplete="off"></label>
+   <p class="form-note">Usa la clave de un solo uso que devolvió el SQL Editor al ejecutar la migración de cuentas.</p>
    <p role="status"></p>
-   <div class="admin-signature-actions">
-    <button class="button light" type="submit">Activar mi cuenta</button>
-    <button class="portal-small-button" type="button" data-restart>Empezar de nuevo</button>
-   </div>
-  </form>`;
-  bindForm(flow,async details=>onActivated(await request('staff-setup-finish',{},{...details,setup})));
-  flow.querySelector('[data-restart]').onclick=()=>initStaffSetup(panel,request,onActivated);
-  flow.querySelector('input').focus();
- });
+   <button class="button light" type="submit">Activar mi cuenta</button>
+  </form></div>`:'<p class="portal-warning">Vuelve a ejecutar la versión actual de database/portal-staff-accounts.sql en Supabase y recarga el portal.</p>'}`;
+ if(pinOnly)bindForm(panel.querySelector('[data-owner-flow]'),async data=>onActivated(await request('staff-setup-finish',{},data)));
 }
 
 export function initStaffPanel(panel,request) {
@@ -100,10 +79,9 @@ export function initStaffPanel(panel,request) {
  function showPin({profile,pin}){
   openEditor(`<h2 id="staff-dialog-title">PIN de ${esc(profile.name)}</h2>
    <div class="staff-credential">
-    <div><strong>Usuario</strong><code>${esc(profile.username)}</code></div>
     <div><strong>PIN</strong><code>${esc(pin)}</code></div>
    </div>
-   <p>Comparte este acceso directamente con la persona. El PIN solo se muestra en esta ventana.</p>
+   <p>Comparte este PIN directamente con la persona. Solo se muestra en esta ventana.</p>
    ${closeButton()}`);
  }
  dialog.addEventListener('close',()=>editor.replaceChildren());
@@ -134,7 +112,7 @@ export function initStaffPanel(panel,request) {
   const reset=action==='staff-pin';
   const label=reset?'Renovar PIN':account.active?'Desactivar cuenta':'Reactivar cuenta';
   openEditor(`<form data-portal-form><h2 id="staff-dialog-title">${label}</h2>
-   <p>${esc(account.name)} · ${esc(account.username)}</p>
+   <p>${esc(account.name)} · ${esc(account.title)}</p>
    <p>${reset?'Se generará un PIN nuevo y se cerrarán las sesiones activas.':account.active?'La cuenta perderá acceso al portal y se cerrarán sus sesiones.':'La cuenta podrá volver a entrar con su PIN vigente.'}</p>
    <p role="status"></p>
    <div class="admin-signature-actions"><button type="submit" class="button light">${label}</button>${closeButton('Cancelar')}</div>
@@ -150,8 +128,8 @@ export function initStaffPanel(panel,request) {
  function showAccounts(accounts){
   content.innerHTML=`<div class="staff-list-heading"><h2>Cuentas del equipo</h2><button type="button" class="button light" data-add-staff>Nueva cuenta</button></div>
    <div class="staff-list">${accounts.map(account=>`<article class="staff-account">
-    <div><h3>${esc(account.name)}</h3><p>${esc(account.title)} · ${esc(account.username)}</p>
-    <p class="staff-account-detail">${account.owner?'Jefe · Verificación en dos pasos':account.permissions.map(id=>esc(staffPermissions[id])).join(' · ')}</p></div>
+    <div><h3>${esc(account.name)}</h3><p>${esc(account.title)}</p>
+    <p class="staff-account-detail">${account.owner?'Jefe · Acceso completo':account.permissions.map(id=>esc(staffPermissions[id])).join(' · ')}</p></div>
     <div class="staff-account-actions"><span class="portal-badge">${account.active?'Activa':'Inactiva'}</span>
     ${account.owner?'':`<button type="button" class="portal-small-button" data-person="${esc(account.id)}" data-command="edit">Editar</button>
     <button type="button" class="portal-small-button" data-person="${esc(account.id)}" data-command="staff-pin">Renovar PIN</button>

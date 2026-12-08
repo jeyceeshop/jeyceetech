@@ -1,4 +1,5 @@
--- Ejecutar después de portal.sql. Las operaciones de agenda y propuestas requieren sus migraciones respectivas.
+-- Ejecutar después de portal.sql. Se puede volver a ejecutar para actualizar cuentas existentes.
+-- Las operaciones de agenda y propuestas requieren sus migraciones respectivas.
 begin;
 
 create table if not exists public.portal_staff (
@@ -10,10 +11,10 @@ create table if not exists public.portal_staff (
  active boolean not null default true,
  permissions text[] not null default '{}' check (permissions <@ array['requests','agenda','proposals','payments','content']),
  pin_hash text not null check (pin_hash ~ '^[a-f0-9]{32}[.][a-f0-9]{64}$'),
- two_factor text,
- last_otp_step bigint,
  version integer not null default 1
 );
+alter table public.portal_staff add column if not exists pin_lookup text check (pin_lookup ~ '^[a-f0-9]{64}$');
+create unique index if not exists portal_staff_pin_lookup on public.portal_staff(pin_lookup);
 create unique index if not exists portal_staff_active_owner on public.portal_staff(owner) where owner and active;
 
 create table if not exists public.portal_staff_sessions (
@@ -48,12 +49,13 @@ revoke all on public.portal_staff, public.portal_staff_sessions, public.portal_s
 
 create or replace function public.portal_staff_profile(p_staff public.portal_staff)
 returns jsonb language sql immutable set search_path='' as $$
- select to_jsonb(p_staff) - array['pin_hash','two_factor','last_otp_step'];
+ select to_jsonb(p_staff) - array['username','pin_hash','pin_lookup','two_factor','last_otp_step'];
 $$;
 
 create or replace function public.portal_staff_access(p_token text)
 returns jsonb language sql stable security definer set search_path='' as $$
  select jsonb_build_object(
+  'pin_only', true,
   'configured', exists(select 1 from public.portal_staff where owner and active),
   'profile', (
    select public.portal_staff_profile(f)
@@ -63,25 +65,38 @@ returns jsonb language sql stable security definer set search_path='' as $$
  );
 $$;
 
-create or replace function public.portal_staff_credential(p_username text)
+drop function if exists public.portal_staff_credential(text);
+drop function if exists public.portal_staff_open(uuid,integer,text,bigint);
+
+create or replace function public.portal_staff_pin_credential(p_lookup text)
 returns jsonb language sql stable security definer set search_path='' as $$
- select to_jsonb(f) from public.portal_staff f where username=p_username and active;
+ select jsonb_build_object('id',id,'version',version,'owner',owner,'pin_hash',pin_hash)
+ from public.portal_staff where pin_lookup=p_lookup and active;
 $$;
 
-create or replace function public.portal_staff_open(p_id uuid, p_version integer, p_token text, p_step bigint)
+-- Los PIN anteriores se enlazan con su índice al usarse por primera vez.
+create or replace function public.portal_staff_legacy_pins(p_owner_only boolean, p_include_inactive boolean)
+returns jsonb language sql stable security definer set search_path='' as $$
+ select coalesce(jsonb_agg(jsonb_build_object('id',id,'version',version,'owner',owner,'pin_hash',pin_hash)),'[]'::jsonb)
+ from public.portal_staff
+ where pin_lookup is null and (active or p_include_inactive) and (owner or not p_owner_only);
+$$;
+
+create or replace function public.portal_staff_open_pin(p_id uuid, p_version integer, p_token text, p_lookup text)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare account public.portal_staff;
 begin
+ if p_lookup is null or p_lookup !~ '^[a-f0-9]{64}$' then return null; end if;
  select * into account from public.portal_staff where id=p_id and active and version=p_version for update;
- if not found then return null; end if;
- if account.owner then
-  if p_step is null or p_step<=coalesce(account.last_otp_step,-1) then return null; end if;
-  update public.portal_staff set last_otp_step=p_step where id=p_id;
- elsif not exists(select 1 from public.portal_staff where owner and active) then return null;
+ if not found or (account.pin_lookup is not null and account.pin_lookup<>p_lookup)
+  or not exists(select 1 from public.portal_staff where owner and active) then return null; end if;
+ if account.pin_lookup is null then
+  update public.portal_staff set pin_lookup=p_lookup where id=p_id returning * into account;
  end if;
  delete from public.portal_staff_sessions where staff_id=p_id and expires_at<=now();
  insert into public.portal_staff_sessions(token_hash,staff_id) values(p_token,p_id);
  return public.portal_staff_profile(account);
+exception when unique_violation then return null;
 end $$;
 
 create or replace function public.portal_staff_close(p_token text)
@@ -116,18 +131,18 @@ $$;
 
 create or replace function public.portal_staff_bootstrap(p_owner jsonb)
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare account public.portal_staff;
+declare account public.portal_staff; account_id uuid:=(p_owner->>'id')::uuid;
 begin
  perform pg_advisory_xact_lock(191473,1);
  if exists(select 1 from public.portal_staff where owner and active) then return jsonb_build_object('conflict',true); end if;
  if not public.portal_staff_verify_setup_key(p_owner->>'setupHash') then return jsonb_build_object('setup_expired',true); end if;
- insert into public.portal_staff(id,username,name,title,owner,pin_hash,two_factor,last_otp_step)
- values((p_owner->>'id')::uuid,p_owner->>'username',p_owner->>'name',p_owner->>'title',true,p_owner->>'pin',p_owner->>'twoFactor',(p_owner->>'step')::bigint)
- on conflict(username) do nothing returning * into account;
- if not found then return jsonb_build_object('conflict',true); end if;
+ insert into public.portal_staff(id,username,name,title,owner,pin_hash,pin_lookup)
+ values(account_id,'cuenta-'||replace(account_id::text,'-',''),p_owner->>'name',p_owner->>'title',true,p_owner->>'pin',p_owner->>'lookup')
+ on conflict(pin_lookup) do nothing returning * into account;
+ if not found then return jsonb_build_object('pin_conflict',true); end if;
  delete from public.portal_staff_setup_key;
  insert into public.portal_staff_sessions(token_hash,staff_id) values(p_owner->>'hash',account.id);
- perform public.portal_staff_audit(account,'owner-setup',account.username);
+ perform public.portal_staff_audit(account,'owner-setup',account.name);
  return public.portal_staff_profile(account);
 end $$;
 
@@ -146,7 +161,7 @@ $$;
 
 create or replace function public.portal_staff_change(p_token text, p_action text, p_changes jsonb)
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare actor public.portal_staff; account public.portal_staff; account_id uuid; grants text[];
+declare actor public.portal_staff; account public.portal_staff; account_id uuid; grants text[]; violated_constraint text;
 begin
  select * into actor from public.portal_staff
  where id=(select staff_id from public.portal_staff_sessions where token_hash=p_token and expires_at>now())
@@ -160,30 +175,32 @@ begin
   select array(select jsonb_array_elements_text(p_changes->'permissions')) into grants;
  end if;
  if p_action='staff-create' then
-  insert into public.portal_staff(id,username,name,title,pin_hash,permissions)
-  values(account_id,p_changes->>'username',p_changes->>'name',p_changes->>'title',p_changes->>'pin',grants)
-  on conflict(username) do nothing returning * into account;
-  if not found then return jsonb_build_object('conflict',true); end if;
+  insert into public.portal_staff(id,username,name,title,pin_hash,pin_lookup,permissions)
+  values(account_id,'cuenta-'||replace(account_id::text,'-',''),p_changes->>'name',p_changes->>'title',p_changes->>'pin',p_changes->>'lookup',grants)
+  returning * into account;
  else
   select * into account from public.portal_staff where id=account_id and not owner for update;
   if not found then return null; end if;
   if account.version<>(p_changes->>'version')::integer then return jsonb_build_object('conflict',true); end if;
   case p_action
    when 'staff-save' then
-    update public.portal_staff set username=p_changes->>'username', name=p_changes->>'name', title=p_changes->>'title',
+    update public.portal_staff set name=p_changes->>'name', title=p_changes->>'title',
      permissions=grants, version=version+1 where id=account_id returning * into account;
    when 'staff-toggle' then
     update public.portal_staff set active=(p_changes->>'active')::boolean,version=version+1 where id=account_id returning * into account;
     delete from public.portal_staff_sessions where staff_id=account_id;
    when 'staff-pin' then
-    update public.portal_staff set pin_hash=p_changes->>'pin',version=version+1 where id=account_id returning * into account;
+    if account.pin_lookup=p_changes->>'lookup' then return jsonb_build_object('pin_conflict',true); end if;
+    update public.portal_staff set pin_hash=p_changes->>'pin',pin_lookup=p_changes->>'lookup',version=version+1 where id=account_id returning * into account;
     delete from public.portal_staff_sessions where staff_id=account_id;
    else return null;
   end case;
  end if;
- perform public.portal_staff_audit(actor,p_action,account.username);
+ perform public.portal_staff_audit(actor,p_action,account.name);
  return public.portal_staff_profile(account);
-exception when unique_violation then return jsonb_build_object('conflict',true);
+exception when unique_violation then
+ get stacked diagnostics violated_constraint=constraint_name;
+ return jsonb_build_object(case when violated_constraint='portal_staff_pin_lookup' then 'pin_conflict' else 'conflict' end,true);
 end $$;
 
 -- Se reutilizan las operaciones del portal. El cambio y su registro comparten transacción.
@@ -236,10 +253,12 @@ end $$;
 
 revoke all on function public.portal_staff_profile(public.portal_staff), public.portal_staff_audit(public.portal_staff,text,text)
  from public, anon, authenticated;
-revoke all on function public.portal_staff_access(text), public.portal_staff_credential(text), public.portal_staff_open(uuid,integer,text,bigint),
+revoke all on function public.portal_staff_access(text), public.portal_staff_pin_credential(text), public.portal_staff_legacy_pins(boolean,boolean),
+ public.portal_staff_open_pin(uuid,integer,text,text),
  public.portal_staff_close(text), public.portal_staff_bootstrap(jsonb), public.portal_staff_directory(), public.portal_staff_history(integer),
  public.portal_staff_change(text,text,jsonb), public.portal_staff_operation(text,text,jsonb) from public, anon, authenticated;
-grant execute on function public.portal_staff_access(text), public.portal_staff_credential(text), public.portal_staff_open(uuid,integer,text,bigint),
+grant execute on function public.portal_staff_access(text), public.portal_staff_pin_credential(text), public.portal_staff_legacy_pins(boolean,boolean),
+ public.portal_staff_open_pin(uuid,integer,text,text),
  public.portal_staff_close(text), public.portal_staff_bootstrap(jsonb), public.portal_staff_directory(), public.portal_staff_history(integer),
  public.portal_staff_change(text,text,jsonb), public.portal_staff_operation(text,text,jsonb) to service_role;
 revoke all on function public.portal_staff_create_setup_key() from public, anon, authenticated, service_role;

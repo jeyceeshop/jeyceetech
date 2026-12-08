@@ -29,17 +29,17 @@ Haz **Redeploy** para que Vercel aplique las variables. El repositorio mantiene 
 
 ## Activar cuentas individuales
 
-1. En el mismo proyecto Supabase del portal, abre **SQL Editor** y ejecuta completo [database/portal-staff-accounts.sql](../database/portal-staff-accounts.sql). Aplícalo después de las migraciones del portal. El resultado devuelve una `clave_de_activacion` de un solo uso, válida durante una hora. Si vence, ejecuta `select public.portal_staff_create_setup_key();` en el SQL Editor.
-2. Entra en [/admin](https://www.jeycee.shop/admin) con la contraseña actual y abre **Equipo**. Confirma esa contraseña y la clave de activación, elige tu usuario y escribe dos veces tu PIN personal de seis dígitos. Agrega la clave de configuración a una aplicación de autenticación y confirma su código temporal para activar la cuenta del jefe.
-3. En **Equipo → Cuentas**, crea una cuenta por integrante con su nombre, cargo y permisos. El portal muestra el PIN de ocho dígitos al crear la cuenta o renovarlo. Compártelo directamente con la persona. Con los accesos individuales activos, el equipo inicia sesión con su usuario y PIN, y el jefe también introduce el código temporal de su aplicación.
-4. Usa **Equipo → Actividad** para revisar quién gestionó solicitudes, propuestas y tareas, publicó contenido o modificó accesos. La firma sale automáticamente del perfil. Renovar un PIN o desactivar una cuenta cierra sus sesiones.
+1. En el proyecto Supabase del portal, abre **SQL Editor** y ejecuta completo [database/portal-staff-accounts.sql](../database/portal-staff-accounts.sql). Si ya habías instalado las cuentas, vuelve a ejecutar esta versión para habilitar el acceso con PIN como único dato. Los perfiles y PIN existentes se conservan. Si la cuenta del jefe sigue pendiente, el resultado devuelve una clave de activación de un solo uso, válida durante una hora.
+2. Para activar la cuenta del jefe, entra con la contraseña actual y abre **Equipo**. Indica nombre, cargo o departamento, crea tu PIN de seis dígitos y confirma la activación con la clave de Supabase. Si vence, ejecuta `select public.portal_staff_create_setup_key();` desde el SQL Editor. [Abrir Administración](https://www.jeycee.shop/admin)
+3. En **Equipo → Cuentas**, crea cada cuenta con nombre, cargo o departamento y permisos. El portal genera un PIN de ocho dígitos y lo muestra al crear o renovar la cuenta. Compártelo directamente con la persona.
+4. Usa **Equipo → Actividad** para revisar quién gestionó solicitudes, propuestas y tareas, publicó contenido o modificó accesos. El portal firma con el perfil asociado al PIN. Renovar un PIN o desactivar una cuenta cierra sus sesiones.
 
-La contraseña anterior sigue operativa hasta completar el paso 2. Después, el portal la reserva para una recuperación iniciada desde Supabase. Conserva `ADMIN_PASSWORD` y `ADMIN_SESSION_SECRET` en Vercel como secretos. Si necesitas recuperar la cuenta del jefe por pérdida del PIN o del autenticador, primero asigna una nueva contraseña de recuperación en Vercel y despliega. Luego, en el SQL Editor del proyecto, desactiva la cuenta del jefe anterior, libera su identificador y revoca las sesiones en una sola transacción:
+La contraseña anterior sigue operativa hasta completar el paso 2. Después, el portal la reserva para una recuperación iniciada desde Supabase. Conserva `ADMIN_PASSWORD` y `ADMIN_SESSION_SECRET` en Vercel como secretos. Si necesitas recuperar la cuenta del jefe por pérdida del PIN, primero asigna una nueva contraseña de recuperación en Vercel y despliega. Luego, en el SQL Editor del proyecto, desactiva la cuenta anterior y revoca las sesiones en una sola transacción:
 
 ```sql
 begin;
 update public.portal_staff
-set active = false, username = left(username, 3) || '-' || substr(replace(id::text, '-', ''), 1, 32)
+set active = false
 where owner and active;
 delete from public.portal_staff_sessions;
 commit;

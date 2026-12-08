@@ -50,7 +50,7 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest}){
  const today=panamaDate();
  let mode='week',anchor=today,selected='',items=[],revision=0,saving=false;
  panel.innerHTML=`<div class="agenda-head">
-  <div><h2>Agenda y tareas</h2><p>Organiza entregas, reuniones y seguimientos del equipo. Horario de Panamá.</p></div>
+  <div><h1>Agenda y tareas</h1><p>Organiza entregas, reuniones y seguimientos del equipo. Horario de Panamá.</p></div>
   <button type="button" class="button light" data-agenda-add>Nueva tarea</button>
  </div>
  <div class="admin-tabs agenda-modes" role="group" aria-label="Vista de agenda">

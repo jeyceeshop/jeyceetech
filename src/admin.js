@@ -3,63 +3,330 @@ import {initContentEditor} from './admin-content.js';
 import {initAdminQuotes} from './admin-quotes.js';
 import {portalRequest,esc,badge,dateLabel,messageCards,portalArrow} from './portal-ui.js';
 import {serviceStatuses} from './portal-data.js';
+
 const api=(action,params={},data)=>portalRequest('/api/admin?'+new URLSearchParams({action,...params}),data?{method:'POST',body:JSON.stringify(data)}:{});
+const workspaceViews=[['requests','Solicitudes'],['agenda','Agenda y tareas'],['content','Contenido']];
+const statusOptions=selected=>serviceStatuses.map(({id,label})=>`<option value="${id}" ${id===selected?'selected':''}>${label}</option>`).join('');
+
+function workspace(demo){
+ return `<div class="admin-shell">
+  <aside class="admin-rail" aria-label="Espacio de trabajo">
+   <div class="admin-rail-nav" role="group" aria-label="Secciones de administración">
+    ${workspaceViews.map(([id,label],index)=>`<button type="button" class="admin-nav-item" id="tab-${id}" aria-pressed="${index===0}" aria-controls="admin-${id}-panel">${label}</button>`).join('')}
+   </div>
+   <div class="admin-rail-actions">
+    <button type="button" class="portal-small-button" id="admin-signature-open">Configurar firma</button>
+    ${demo?'':'<button type="button" class="portal-small-button" id="admin-logout">Cerrar sesión</button>'}
+   </div>
+  </aside>
+  <div class="admin-canvas">
+   <p id="admin-status-message" role="status"></p>
+   <section id="admin-requests-panel" aria-labelledby="admin-requests-title">
+    <div class="admin-page-heading">
+     <div><h1 id="admin-requests-title">Solicitudes</h1><p>Gestiona pedidos, tickets y propuestas del equipo.</p></div>
+     <button type="button" class="portal-small-button" id="admin-refresh">Actualizar bandeja</button>
+    </div>
+    <div class="portal-metrics" id="admin-metrics" aria-label="Resumen de solicitudes"></div>
+    <div class="admin-workspace">
+     <section class="admin-inbox" aria-labelledby="admin-inbox-title">
+      <div class="admin-inbox-heading"><h2 id="admin-inbox-title">Bandeja</h2><span id="admin-page"></span></div>
+      <form class="admin-filters" id="admin-search" data-portal-form>
+       <label class="admin-search-field">Buscar<input name="search" type="search" placeholder="Referencia, cliente o servicio" maxlength="80"></label>
+       <button type="submit" class="portal-small-button">Buscar</button>
+       <label>Tipo<select id="admin-kind"><option value="">Todos</option><option value="order">Pedidos</option><option value="ticket">Tickets</option></select></label>
+       <label>Estado<select id="admin-status"><option value="">Todos los estados</option>${statusOptions('')}</select></label>
+      </form>
+      <div id="admin-list"></div>
+      <div class="admin-pagination">
+       <button type="button" id="admin-previous" class="portal-small-button" disabled>Anterior</button>
+       <button type="button" id="admin-next" class="portal-small-button" disabled>Siguiente</button>
+      </div>
+     </section>
+     <section id="admin-detail" class="admin-detail panel" tabindex="-1" aria-label="Detalle de la solicitud">
+      <div class="admin-detail-empty"><h2>Selecciona una solicitud</h2><p>Abre un pedido o ticket de la bandeja para ver su información, responder o preparar una propuesta.</p></div>
+     </section>
+    </div>
+   </section>
+   <section id="admin-agenda-panel" class="panel" hidden></section>
+   <section id="admin-content-panel" class="panel" hidden></section>
+  </div>
+  <dialog id="admin-signature" class="panel admin-signature-dialog" aria-labelledby="admin-signature-title">
+   <form id="admin-signature-form" data-portal-form>
+    <h2 id="admin-signature-title">Firma de atención</h2>
+    <p>Este nombre y cargo acompañan tus respuestas y actualizaciones para el cliente. El acceso usa la contraseña del equipo.</p>
+    <label>Nombre<input id="admin-staff-name" name="staffName" required minlength="2" maxlength="80" autocomplete="name"></label>
+    <label>Cargo<input id="admin-staff-role" name="staffRole" required minlength="2" maxlength="100" placeholder="Ej.: Especialista de soporte"></label>
+    <p role="status" id="admin-signature-status"></p>
+    <div class="admin-signature-actions">
+     <button type="submit" class="button light">Guardar firma</button>
+     <button type="button" class="portal-small-button" id="admin-signature-cancel">Cancelar</button>
+    </div>
+   </form>
+  </dialog>
+ </div>`;
+}
+
+function inboxEntry(entry,selected){
+ const active=selected===entry.reference;
+ return `<button type="button" class="admin-entry${active?' is-selected':''}" aria-pressed="${active}" data-reference="${esc(entry.reference)}">
+  <span class="admin-entry-top"><span>${entry.kind==='order'?'Pedido':'Ticket'} · ${esc(entry.reference)}</span><span>${dateLabel(entry.updated_at)}</span></span>
+  <b>${esc(entry.name)}</b><span>${esc(entry.service)}${entry.plan?' · '+esc(entry.plan):''}</span>
+  ${badge(entry.status)}
+  ${entry.mail_status==='failed'?'<small class="portal-warning">La notificación inicial por correo no pudo confirmarse.</small>':''}
+ </button>`;
+}
+
+function requestDetail(entry,messages,demo){
+ const phone=String(entry.phone||'').replace(/\D/g,'');
+ const views=demo?[['summary','Información'],['thread','Conversación']]:[['summary','Información'],['thread','Conversación'],['quotes','Propuestas']];
+ const facts=[
+  ['Correo',entry.email?`<a href="mailto:${esc(entry.email)}">${esc(entry.email)}</a>`:'Sin correo'],
+  ['Teléfono',esc(entry.phone)||'Sin teléfono'],
+  ['Empresa',esc(entry.company)||'Sin empresa'],
+  ['Responsable',esc(entry.assignee)||'Sin asignar']
+ ];
+ if(entry.project_ref)facts.push(['Proyecto referido',esc(entry.project_ref)]);
+ if(entry.due_date)facts.push(['Fecha objetivo',dateLabel(entry.due_date)]);
+ facts.push(['Base estimada',entry.price===null?'A cotización':'$'+Number(entry.price).toFixed(2)+' USD'+(entry.coupon?' · '+esc(entry.coupon):'')],['Creado',dateLabel(entry.created_at)]);
+ return `<div class="admin-detail-head">
+  <div><p class="admin-record-ref">${entry.kind==='order'?'Pedido':'Ticket'} · ${esc(entry.reference)}</p><h2>${esc(entry.name)}</h2>
+  <p class="admin-service">${esc(entry.service)}${entry.plan?' · '+esc(entry.plan):''}</p></div>
+  ${badge(entry.status)}
+ </div>
+ <div class="admin-detail-tabs" role="group" aria-label="Secciones de la solicitud">
+  ${views.map(([id,label])=>`<button type="button" data-detail-view="${id}" aria-pressed="false" aria-controls="admin-record-${id}">${label}</button>`).join('')}
+ </div>
+ <section id="admin-record-summary" data-detail-panel="summary">
+  <dl class="admin-customer">${facts.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
+  ${phone?`<a class="text-link" href="https://wa.me/${phone}?text=${encodeURIComponent('Hola, te contactamos de Jey Cee sobre tu solicitud '+entry.reference+'.')}" target="_blank" rel="noopener noreferrer">Abrir conversación en WhatsApp ${portalArrow}</a>`:''}
+  <details class="admin-brief" open><summary>Brief o consulta original</summary><p>${esc(entry.content)}</p></details>
+  <form id="admin-update-form" data-portal-form class="admin-section">
+   <h3>Estado y coordinación</h3>
+   <div class="form-row"><label>Estado del servicio<select name="status">${statusOptions(entry.status)}</select></label><label>Responsable interno<input name="assignee" value="${esc(entry.assignee)}" maxlength="100"></label></div>
+   <label>Fecha objetivo (visible al cliente)<input name="dueDate" type="date" value="${esc(entry.due_date||'')}"></label>
+   <label>Actualización para el cliente (opcional)<textarea name="message" rows="2" maxlength="3000" placeholder="Qué cambió y cuál es el siguiente paso."></textarea></label>
+   <label class="checkbox"><input name="notify" type="checkbox" ${entry.email?'checked':'disabled'}><span>Notificar por correo${entry.email?'':' · cliente sin correo'}</span></label>
+   <button type="submit" class="button light">Guardar actualización</button>
+  </form>
+ </section>
+ <section id="admin-record-thread" data-detail-panel="thread" hidden>
+  <h3>Historial de la solicitud</h3>
+  <div class="portal-thread" tabindex="0" aria-label="Historial de la solicitud">${messageCards(messages,{admin:true})}</div>
+  <form id="admin-reply-form" data-portal-form class="admin-section">
+   <h3>Nuevo mensaje</h3>
+   <label>Visibilidad<select name="visibility"><option value="public">Respuesta al cliente</option><option value="internal">Nota interna del equipo</option></select></label>
+   <label>Mensaje<textarea name="message" required maxlength="3000" rows="4"></textarea></label>
+   <label class="checkbox"><input type="checkbox" name="notify" ${entry.email?'checked':'disabled'}><span>Enviar también por correo${entry.email?'':' · cliente sin correo'}</span></label>
+   <button type="submit" class="button light">Guardar mensaje</button>
+  </form>
+ </section>
+ ${demo?'':'<section id="admin-record-quotes" data-detail-panel="quotes" hidden><div id="admin-quotes"></div></section>'}`;
+}
+
 export async function initAdmin({demo=false}={}){
- const app=document.querySelector('#admin-app');if(!app)return;let request=api,selected=null,page=0,staffName='',staffRole='';
- if(demo)request=(await import('./portal-demo.js')).demoRequest;
+ const app=document.querySelector('#admin-app');if(!app)return;
+ const request=demo?(await import('./portal-demo.js')).demoRequest:api;
+ let selected=null,detailView='summary',page=0,staffName='',staffRole='';
+ let listVersion=0,detailVersion=0;
+ let openSignature;
+ const find=selector=>app.querySelector(selector);
+ const notice=message=>{const box=find('#admin-status-message');if(box)box.textContent=message;};
+
  async function start(){
-  app.innerHTML=`<section class="portal-dashboard"><div class="admin-toolbar"><div><span class="eyebrow">CENTRO DE OPERACIONES</span><h2>Hola, equipo Jey Cee.</h2></div><div><button type="button" class="portal-small-button" id="admin-refresh">Actualizar bandeja</button>${demo?'':'<button type="button" class="portal-small-button" id="admin-logout">Cerrar sesión</button>'}</div></div><div class="staff-profile"><h3>Tu firma de atención.</h3><p>Indica el nombre y cargo que verá el cliente en tus respuestas y actualizaciones. Cada persona del equipo puede usar su propia firma.</p><div class="form-row"><label>Nombre de quien atiende *<input id="admin-staff-name" required minlength="2" maxlength="80" autocomplete="name" placeholder="Tu nombre"></label><label>Cargo *<input id="admin-staff-role" required minlength="2" maxlength="100" placeholder="Ej.: Especialista de soporte"></label></div><p class="form-note">Esta firma identifica el mensaje; el acceso sigue usando la contraseña del equipo. No crea cuentas ni permisos individuales.</p></div><div class="portal-metrics" id="admin-metrics"></div><div class="admin-filters"><label>Vista<select id="admin-kind"><option value="">Todos</option><option value="order">Pedidos</option><option value="ticket">Tickets y consultas</option></select></label><label>Estado<select id="admin-status"><option value="">Todos los estados</option>${serviceStatuses.map(s=>`<option value="${s.id}">${s.label}</option>`).join('')}</select></label><form id="admin-search" data-portal-form><label>Buscar<input name="search" placeholder="Número, cliente o servicio" maxlength="80"></label><button type="submit" class="portal-small-button">Buscar</button></form></div><p id="admin-status-message" role="status"></p><div class="admin-workspace"><section class="admin-inbox"><div id="admin-list"></div><div class="admin-pagination"><button type="button" id="admin-previous" class="portal-small-button">Anterior</button><span id="admin-page"></span><button type="button" id="admin-next" class="portal-small-button">Siguiente</button></div></section><section id="admin-detail" class="admin-detail panel" tabindex="-1" aria-label="Detalle de la solicitud"><div class="portal-empty"><span class="eyebrow">CADA CONVERSACIÓN CUENTA</span><h3>Elige una solicitud.</h3><p>Consulta su brief, responde al cliente y actualiza el estado desde aquí.</p></div></section></div></section>`;
-  const dashboard=app.querySelector('.portal-dashboard');dashboard.insertAdjacentHTML('afterbegin','<div class="admin-tabs" role="group" aria-label="Herramientas del portal"><button type="button" class="portal-small-button" id="tab-requests" aria-pressed="true">Pedidos y tickets</button><button type="button" class="portal-small-button" id="tab-agenda" aria-pressed="false">Agenda y tareas</button><button type="button" class="portal-small-button" id="tab-content" aria-pressed="false">Editar contenido</button></div><section id="admin-content-panel" class="panel" hidden></section><section id="admin-agenda-panel" class="panel" hidden></section>');
-  const contentPanel=app.querySelector('#admin-content-panel'),agendaPanel=app.querySelector('#admin-agenda-panel');
-  const requestParts=[...dashboard.children].filter(el=>!el.matches('.admin-tabs,#admin-content-panel,#admin-agenda-panel'));
+  app.innerHTML=workspace(demo);
   let contentLoaded=false;
   function tab(view){
-   requestParts.forEach(el=>el.hidden=view!=='requests');
-   contentPanel.hidden=view!=='content';agendaPanel.hidden=view!=='agenda';
-   for(const id of ['requests','agenda','content'])app.querySelector('#tab-'+id).setAttribute('aria-pressed',String(id===view));
+   workspaceViews.forEach(([id])=>{
+    find('#admin-'+id+'-panel').hidden=id!==view;
+    find('#tab-'+id).setAttribute('aria-pressed',String(id===view));
+   });
+   notice('');
   }
-  const loadAgenda=initAdminAgenda(agendaPanel,{request,getStaffName:()=>staffName,openRequest:reference=>{
-   tab('requests');open(reference);
+  const agenda=initAdminAgenda(find('#admin-agenda-panel'),{request,getStaffName:()=>staffName,openRequest:reference=>{
+   tab('requests');
+   open(reference);
   }});
-  app.querySelector('#tab-requests').onclick=()=>tab('requests');
-  app.querySelector('#tab-agenda').onclick=()=>{tab('agenda');loadAgenda();};
-  app.querySelector('#tab-content').onclick=async()=>{
-   tab('content');if(contentLoaded)return;contentLoaded=true;
-   if(demo){contentPanel.innerHTML='<h2>Editor de contenido</h2><p>En el portal real podrás publicar servicios, precios, planes, textos y vacantes desde aquí.</p>';return;}
-   await initContentEditor(contentPanel,request);
+  find('#tab-requests').onclick=()=>tab('requests');
+  find('#tab-agenda').onclick=()=>{tab('agenda');agenda();};
+  find('#tab-content').onclick=async()=>{
+   tab('content');
+   if(contentLoaded)return;
+   contentLoaded=true;
+   const panel=find('#admin-content-panel');
+   if(demo){
+    panel.innerHTML='<h1>Contenido</h1><p>El editor del portal privado permite publicar servicios, precios, planes, textos y vacantes.</p>';
+    return;
+   }
+   await initContentEditor(panel,request);
   };
-  app.querySelector('#admin-staff-name').value=staffName;app.querySelector('#admin-staff-role').value=staffRole;
-  app.querySelector('#admin-staff-name').addEventListener('input',event=>{staffName=event.target.value;});app.querySelector('#admin-staff-role').addEventListener('input',event=>{staffRole=event.target.value;});
-  app.querySelector('#admin-refresh').addEventListener('click',()=>load());app.querySelector('#admin-logout')?.addEventListener('click',async()=>{try{await request('logout',{},{});location.assign('/admin');}catch(error){notice(error.message);}});
-  for(const id of ['admin-kind','admin-status'])app.querySelector('#'+id).addEventListener('change',()=>{page=0;load();});
-  app.querySelector('#admin-search').addEventListener('submit',event=>{event.preventDefault();page=0;load();});
-  app.querySelector('#admin-previous').addEventListener('click',()=>{page=Math.max(0,page-1);load();});app.querySelector('#admin-next').addEventListener('click',()=>{page++;load();});await load();
+
+  const signature=find('#admin-signature'),signatureForm=find('#admin-signature-form'),signatureButton=find('#admin-signature-open');
+  const signatureStatus=find('#admin-signature-status');
+  openSignature=()=>{
+   signatureStatus.textContent='';
+   signatureForm.elements.staffName.value=staffName;
+   signatureForm.elements.staffRole.value=staffRole;
+   if(!signature.open)signature.showModal();
+   signatureForm.elements.staffName.focus();
+  };
+  signatureButton.onclick=openSignature;
+  find('#admin-signature-cancel').onclick=()=>signature.close();
+  signatureForm.onsubmit=event=>{
+   event.preventDefault();
+   const name=signatureForm.elements.staffName.value.trim(),role=signatureForm.elements.staffRole.value.trim();
+   if(name.length<2||role.length<2){signatureStatus.textContent='Completa tu nombre y cargo.';return;}
+   staffName=name;staffRole=role;
+   signatureButton.textContent='Editar firma';
+   signature.close();
+   notice('Firma guardada para esta sesión.');
+  };
+
+  find('#admin-refresh').onclick=()=>load();
+  const logout=find('#admin-logout');
+  if(logout)logout.onclick=async()=>{
+   logout.disabled=true;
+   try{await request('logout',{},{});location.assign('/admin');}
+   catch(error){notice(error.message);logout.disabled=false;}
+  };
+  for(const selector of ['#admin-kind','#admin-status'])find(selector).onchange=()=>{page=0;load();};
+  find('#admin-search').onsubmit=event=>{event.preventDefault();page=0;load();};
+  find('#admin-previous').onclick=()=>{page=Math.max(0,page-1);load();};
+  find('#admin-next').onclick=()=>{page++;load();};
+  find('#admin-list').onclick=event=>{
+   const button=event.target.closest('[data-reference]');
+   if(button)open(button.dataset.reference);
+  };
+  await load();
  }
- function notice(message){const box=app.querySelector('#admin-status-message');if(box)box.textContent=message;}
- async function load(){notice('Cargando solicitudes…');try{
-  const data=await request('list',{kind:app.querySelector('#admin-kind').value,status:app.querySelector('#admin-status').value,search:app.querySelector('#admin-search').elements.search.value,page:String(page)});
-  app.querySelector('#admin-metrics').innerHTML=[['Pedidos',data.stats.orders],['Tickets',data.stats.tickets],['Activos',data.stats.active],['Esperando al cliente',data.stats.waiting]].map(([label,value])=>`<article><span>${label}</span><strong>${esc(value)}</strong></article>`).join('');
-  app.querySelector('#admin-list').innerHTML=data.entries.length?data.entries.map(e=>`<button type="button" class="admin-entry ${selected===e.reference?'is-selected':''}" data-reference="${esc(e.reference)}"><span class="admin-entry-top"><span>${e.kind==='order'?'PEDIDO':'TICKET'} · ${esc(e.reference)}</span><span>${dateLabel(e.updated_at)}</span></span><b>${esc(e.name)}</b><span>${esc(e.service)}${e.plan?' · '+esc(e.plan):''}</span>${badge(e.status)}${e.mail_status==='failed'?'<small class="portal-warning">La notificación inicial por correo no pudo confirmarse.</small>':''}</button>`).join(''):'<div class="portal-empty">No hay solicitudes para estos filtros. Los pedidos y formularios nuevos aparecerán al activar el portal.</div>';
-  app.querySelectorAll('[data-reference]').forEach(button=>button.addEventListener('click',()=>open(button.dataset.reference)));
-  app.querySelector('#admin-page').textContent='Página '+(page+1);app.querySelector('#admin-previous').disabled=page===0;app.querySelector('#admin-next').disabled=!data.hasMore;notice('');
- }catch(error){notice(error.message);if(error.status===401)app.querySelector('#admin-detail').innerHTML='<p>La sesión expiró. <a href="/admin">Vuelve a iniciar sesión.</a></p>';}}
- async function open(reference,{focus=true}={}){try{const data=await request('detail',{reference});selected=reference;const e=data.entry,detail=app.querySelector('#admin-detail'),phone=String(e.phone||'').replace(/\D/g,'');
-  detail.innerHTML=`<div class="admin-detail-head"><div><span class="eyebrow">${e.kind==='order'?'PEDIDO':'TICKET'} / ${esc(e.reference)}</span><h2>${esc(e.name)}</h2></div>${badge(e.status)}</div><p class="admin-service">${esc(e.service)} ${esc(e.plan)}</p><dl class="admin-customer"><div><dt>Correo</dt><dd>${e.email?`<a href="mailto:${esc(e.email)}">${esc(e.email)}</a>`:'No indicado'}</dd></div><div><dt>Teléfono</dt><dd>${esc(e.phone)||'No indicado'}</dd></div>${e.project_ref?'<div><dt>Proyecto referido</dt><dd>'+esc(e.project_ref)+'</dd></div>':''}<div><dt>Empresa</dt><dd>${esc(e.company)||'No indicada'}</dd></div><div><dt>Base estimada</dt><dd>${e.price===null?'A cotización':'$'+Number(e.price).toFixed(2)+' USD'} ${e.coupon?' · '+esc(e.coupon):''}</dd></div><div><dt>Creado</dt><dd>${dateLabel(e.created_at)}</dd></div></dl>${phone?`<a class="text-link" href="https://wa.me/${phone}?text=${encodeURIComponent('Hola, te contactamos de Jey Cee sobre tu solicitud '+e.reference+'.')}" target="_blank" rel="noopener noreferrer">Abrir conversación en WhatsApp ${portalArrow}</a>`:''}<details class="admin-brief" open><summary>Brief o consulta original</summary><p>${esc(e.content)}</p></details><form id="admin-update-form" data-portal-form class="admin-section"><h3>Estado y coordinación.</h3><div class="form-row"><label>Estado del servicio<select name="status">${serviceStatuses.map(s=>`<option value="${s.id}" ${e.status===s.id?'selected':''}>${s.label}</option>`).join('')}</select></label><label>Responsable interno<input name="assignee" value="${esc(e.assignee)}" maxlength="100"></label></div><label>Fecha objetivo (visible al cliente)<input name="dueDate" type="date" value="${esc(e.due_date||'')}"></label><label>Actualización para el cliente (opcional)<textarea name="message" rows="2" maxlength="3000" placeholder="Qué cambió y cuál es el siguiente paso."></textarea></label><label class="checkbox"><input name="notify" type="checkbox" ${e.email?'checked':'disabled'}><span>Notificar por correo${e.email?'':' · cliente sin correo'}</span></label><button type="submit" class="button light">Guardar actualización</button></form><section class="admin-section"><h3>Conversación e historial.</h3><div class="portal-thread" tabindex="0" aria-label="Historial de la solicitud">${messageCards(data.messages,{admin:true})}</div><p class="form-note">Últimos 200 mensajes. Las notas internas nunca aparecen en el seguimiento del cliente.</p></section><form id="admin-reply-form" data-portal-form class="admin-section"><h3>Responder o dejar una nota.</h3><label>Visibilidad<select name="visibility"><option value="public">Respuesta al cliente</option><option value="internal">Nota interna del equipo</option></select></label><label>Mensaje *<textarea name="message" required maxlength="3000" rows="4"></textarea></label><label class="checkbox"><input type="checkbox" name="notify" ${e.email?'checked':'disabled'}><span>Enviar también por correo${e.email?'':' · cliente sin correo'}</span></label><button type="submit" class="button light">Guardar mensaje</button></form>`;
-  detail.insertAdjacentHTML('beforeend','<section class="admin-section" id="admin-quotes"></section>');
-  if(!demo)await initAdminQuotes(detail.querySelector('#admin-quotes'),{request,reference,isBusiness:e.product_key?.endsWith('--business'),actor:()=>({staffName,staffRole}),onChange:async()=>{const fresh=await request('detail',{reference});e.version=fresh.entry.version;await load();}});
-  const thread=detail.querySelector('.portal-thread');thread.scrollTop=thread.scrollHeight;
-  detail.querySelector('#admin-reply-form').elements.visibility.addEventListener('change',event=>{const checkbox=detail.querySelector('#admin-reply-form').elements.notify;checkbox.disabled=event.target.value==='internal'||!e.email;if(event.target.value==='internal')checkbox.checked=false;});
-  for(const [id,action] of [['admin-update-form','update'],['admin-reply-form','reply']])detail.querySelector('#'+id).addEventListener('submit',async event=>{
-   event.preventDefault();const form=event.currentTarget,button=form.querySelector('[type=submit]'),values=Object.fromEntries(new FormData(form)),operation=action==='reply'&&values.visibility==='internal'?'note':action;
-   if(operation!=='note'){for(const id of ['admin-staff-name','admin-staff-role']){const input=app.querySelector('#'+id);if(!input.reportValidity()){input.focus();notice('Completa tu nombre y cargo en la firma de atención.');return;}}}
-   button.disabled=true;notice('Guardando…');
-   try{const updated=await request(operation,{reference},{...values,staffName,staffRole,version:e.version,notify:form.elements.notify?.checked===true,confirm:form.elements.confirm?.checked===true});await open(reference,{focus:false});await load();notice(demo?'Cambio guardado solo en la demostración. No se envió ningún correo.':updated.notification==='failed'?'Cambio guardado. No pudimos confirmar la notificación por correo; el cliente puede verla en Seguimiento.':updated.notification==='sent'?'Cambio guardado y notificación aceptada por el servidor de correo.':'Cambio guardado.');
-   }catch(error){notice(error.message);}finally{button.disabled=false;}
+
+ function updateSelected(){
+  app.querySelectorAll('[data-reference]').forEach(button=>{
+   const active=button.dataset.reference===selected;
+   button.classList.toggle('is-selected',active);
+   button.setAttribute('aria-pressed',String(active));
   });
-  app.querySelectorAll('[data-reference]').forEach(b=>b.classList.toggle('is-selected',b.dataset.reference===reference));if(focus){detail.focus({preventScroll:true});if(innerWidth<1000)detail.scrollIntoView({block:'start',behavior:'instant'});}
- }catch(error){notice(error.message);}}
+ }
+
+ async function load(){
+  const version=++listVersion;
+  notice('Cargando solicitudes…');
+  find('#admin-next').disabled=true;
+  find('#admin-previous').disabled=true;
+  try{
+   const data=await request('list',{
+    kind:find('#admin-kind').value,status:find('#admin-status').value,
+    search:find('#admin-search').elements.search.value,page:String(page)
+   });
+   if(version!==listVersion)return;
+   const metrics=[['Pedidos',data.stats.orders],['Tickets',data.stats.tickets],['Activos',data.stats.active],['Esperando al cliente',data.stats.waiting]];
+   find('#admin-metrics').innerHTML=metrics.map(([label,value])=>`<article><span>${label}</span><strong>${esc(value)}</strong></article>`).join('');
+   find('#admin-list').innerHTML=data.entries.length?data.entries.map(entry=>inboxEntry(entry,selected)).join(''):'<p class="portal-empty">No hay solicitudes para estos filtros.</p>';
+   find('#admin-page').textContent='Página '+(page+1);
+   find('#admin-previous').disabled=page===0;
+   find('#admin-next').disabled=!data.hasMore;
+   notice('');
+  }catch(error){
+   if(version!==listVersion)return;
+   notice(error.message);
+   if(error.status===401)find('#admin-detail').innerHTML='<p>La sesión expiró. <a href="/admin">Vuelve a iniciar sesión.</a></p>';
+  }
+ }
+
+ function actor(){
+  if(staffName.length>=2&&staffRole.length>=2)return {staffName,staffRole};
+  openSignature();
+  throw Error('Completa y guarda tu firma. Luego vuelve a realizar la acción.');
+ }
+
+ async function open(reference,{focus=true}={}){
+  const version=++detailVersion;
+  try{
+   const {entry,messages}=await request('detail',{reference});
+   if(version!==detailVersion)return;
+   if(selected!==reference)detailView='summary';
+   selected=reference;
+   const detail=find('#admin-detail');
+   detail.innerHTML=requestDetail(entry,messages,demo);
+   const thread=detail.querySelector('.portal-thread');
+   let quotesLoaded=false;
+   function show(view){
+    detailView=view;
+    detail.querySelectorAll('[data-detail-panel]').forEach(panel=>panel.hidden=panel.dataset.detailPanel!==view);
+    detail.querySelectorAll('[data-detail-view]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.detailView===view)));
+    if(view==='thread')thread.scrollTop=thread.scrollHeight;
+    if(view==='quotes'&&!demo&&!quotesLoaded){
+     quotesLoaded=true;
+     const box=detail.querySelector('#admin-quotes');
+     box.textContent='Cargando propuestas…';
+     initAdminQuotes(box,{request,reference,isBusiness:entry.product_key?.endsWith('--business'),actor,onChange:async()=>{
+      const fresh=await request('detail',{reference});
+      entry.version=fresh.entry.version;
+      await load();
+     }});
+    }
+   }
+   detail.querySelectorAll('[data-detail-view]').forEach(button=>button.onclick=()=>show(button.dataset.detailView));
+   show(detailView);
+
+   const reply=detail.querySelector('#admin-reply-form');
+   reply.elements.visibility.onchange=()=>{
+    const note=reply.elements.visibility.value==='internal';
+    reply.elements.notify.disabled=note||!entry.email;
+    if(note)reply.elements.notify.checked=false;
+   };
+   for(const [form,action] of [[detail.querySelector('#admin-update-form'),'update'],[reply,'reply']]){
+    form.onsubmit=async event=>{
+     event.preventDefault();
+     const button=form.querySelector('[type=submit]'),values=Object.fromEntries(new FormData(form));
+     const operation=action==='reply'&&values.visibility==='internal'?'note':action;
+     let signature={staffName,staffRole};
+     if(operation!=='note'){
+      try{signature=actor();}
+      catch(error){notice(error.message);return;}
+     }
+     button.disabled=true;
+     notice('Guardando…');
+     try{
+      const updated=await request(operation,{reference},{
+       ...values,...signature,version:entry.version,notify:form.elements.notify?.checked===true,confirm:form.elements.confirm?.checked===true
+      });
+      if(version===detailVersion)await open(reference,{focus:false});
+      await load();
+      notice(demo?'Cambio guardado en la demostración.':updated.notification==='failed'
+       ?'Cambio guardado. El correo no pudo confirmarse. El cliente puede verlo en Seguimiento.'
+       :updated.notification==='sent'?'Cambio guardado y correo aceptado por el servidor.':'Cambio guardado.');
+     }catch(error){notice(error.message);}
+     finally{button.disabled=false;}
+    };
+   }
+   updateSelected();
+   if(focus){
+    detail.focus({preventScroll:true});
+    if(innerWidth<980)detail.scrollIntoView({block:'start',behavior:'instant'});
+   }
+  }catch(error){if(version===detailVersion)notice(error.message);}
+ }
+
  if(demo){await start();return;}
- const login=app.querySelector('#admin-login'),status=app.querySelector('#admin-login-status'),show=app.querySelector('#admin-show-password');show.addEventListener('click',()=>{const visible=login.elements.password.type==='password';login.elements.password.type=visible?'text':'password';show.textContent=visible?'Ocultar contraseña':'Mostrar contraseña';show.setAttribute('aria-pressed',String(visible));});
- login.addEventListener('submit',async event=>{event.preventDefault();const button=login.querySelector('[type=submit]');button.disabled=true;status.textContent='Verificando acceso…';try{await request('login',{}, {password:login.elements.password.value});login.elements.password.value='';await start();}catch(error){status.textContent=error.message;}finally{button.disabled=false;}});
- try{await request('session');await start();}catch(error){status.textContent=error.status===401?'Introduce tu contraseña para continuar.':error.message;}
+ const login=find('#admin-login'),status=find('#admin-login-status'),show=find('#admin-show-password');
+ show.onclick=()=>{
+  const reveal=login.elements.password.type==='password';
+  login.elements.password.type=reveal?'text':'password';
+  show.textContent=reveal?'Ocultar contraseña':'Mostrar contraseña';
+  show.setAttribute('aria-pressed',String(reveal));
+ };
+ login.onsubmit=async event=>{
+  event.preventDefault();
+  const button=login.querySelector('[type=submit]');
+  button.disabled=true;
+  status.textContent='Verificando acceso…';
+  try{
+   await request('login',{}, {password:login.elements.password.value});
+   login.elements.password.value='';
+   await start();
+  }catch(error){status.textContent=error.message;}
+  finally{button.disabled=false;}
+ };
+ try{await request('session');await start();}
+ catch(error){status.textContent=error.status===401?'Introduce tu contraseña para continuar.':error.message;}
 }

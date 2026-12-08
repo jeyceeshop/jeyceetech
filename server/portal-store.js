@@ -64,7 +64,20 @@ export function makePortalStore(env=process.env,fetcher=fetch){
   async create(record){let result;try{result=await rpc('portal_create_numbered_entry',{p_entry:record});}catch(error){if(!error.portalNumberingMissing)throw error;result=await rpc('portal_create_entry',{p_entry:record});}if(result?.conflict){const error=Error('La solicitud cambió. Recarga la página antes de volver a enviar.');error.status=409;throw error;}return result;},
   async find(reference){const rows=await request('portal_entries?reference=eq.'+encodeURIComponent(reference)+'&select=*&limit=1');return rows[0]||null;},
   async messages(reference,publicOnly=false){const rows=await request('portal_messages?entry_reference=eq.'+encodeURIComponent(reference)+(publicOnly?'&visibility=eq.public':'')+'&select=*&order=created_at.desc,id.desc&limit=200');return rows.reverse();},
-  async list({kind='',status='',search='',page=0}={}){const params=new URLSearchParams({select:'reference,kind,name,email,phone,service,plan,status,price,coupon,assignee,due_date,created_at,updated_at,version,mail_status',order:'updated_at.desc',limit:'51',offset:String(page*50)});if(kind)params.set('kind','eq.'+kind);if(status)params.set('status','eq.'+status);if(search)params.set('or',`(reference.ilike.*${search}*,name.ilike.*${search}*,service.ilike.*${search}*)`);const rows=await request('portal_entries?'+params);return {entries:rows.slice(0,50),hasMore:rows.length>50};},
+  async list({kind='',status='',search='',page=0, archived, archiveAvailable=false}={}){
+   const fields='reference,kind,name,email,phone,service,plan,status,price,coupon,assignee,due_date,created_at,updated_at,version,mail_status';
+   const params=new URLSearchParams({
+    select:fields+(archiveAvailable?',archived_at':''),
+    order:archiveAvailable&&archived?'archived_at.desc,reference.desc':'updated_at.desc,reference.desc',
+    limit:'51',offset:String(page*50)
+   });
+   if(archiveAvailable)params.set('archived_at',archived?'not.is.null':'is.null');
+   if(kind)params.set('kind','eq.'+kind);
+   if(status)params.set('status','eq.'+status);
+   if(search)params.set('or',`(reference.ilike.*${search}*,name.ilike.*${search}*,service.ilike.*${search}*)`);
+   const rows=await request('portal_entries?'+params);
+   return {entries:rows.slice(0,50),hasMore:rows.length>50};
+  },
   async stats(){return rpc('portal_stats',{});},
   async action(reference,version,action,payload){const result=await rpc('portal_admin_action',{p_reference:reference,p_version:version,p_action:action,p_payload:payload});if(result?.conflict){const e=Error('Otro cambio actualizó este registro. Recarga el detalle y vuelve a intentarlo.');e.status=409;throw e;}return result;},
   async clientMessage(reference,body,id){return rpc('portal_client_message',{p_reference:reference,p_body:body,p_message_id:id});},

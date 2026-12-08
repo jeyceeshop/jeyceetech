@@ -325,6 +325,15 @@ body:has(.admin-view) > main.inner-page {
   margin-bottom: 16px;
 }
 
+.admin-inbox-tabs { padding-top: 0; }
+
+.admin-request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .admin-view .admin-customer {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   padding: 0;

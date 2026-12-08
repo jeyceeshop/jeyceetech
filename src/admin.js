@@ -9,6 +9,7 @@ import {serviceStatuses} from './portal-data.js';
 const api=(action,params={},data)=>portalRequest('/api/admin?'+new URLSearchParams({action,...params}),data?{method:'POST',body:JSON.stringify(data)}:{});
 const workspaceViews=[['requests','Solicitudes'],['agenda','Agenda y tareas'],['content','Contenido'],['staff','Equipo']];
 const statusOptions=selected=>serviceStatuses.map(({id,label})=>`<option value="${id}" ${id===selected?'selected':''}>${label}</option>`).join('');
+const emptyDetail='<div class="admin-detail-empty"><h2>Selecciona una solicitud</h2><p>Abre un pedido o ticket de la bandeja para ver su información, responder o preparar una propuesta.</p></div>';
 
 function workspace(demo,profile,views){
  return `<div class="admin-shell">
@@ -32,6 +33,10 @@ function workspace(demo,profile,views){
     <div class="admin-workspace">
      <section class="admin-inbox" aria-labelledby="admin-inbox-title">
       <div class="admin-inbox-heading"><h2 id="admin-inbox-title">Bandeja</h2><span id="admin-page"></span></div>
+      <div class="admin-detail-tabs admin-inbox-tabs" id="admin-inbox-tabs" role="group" aria-label="Vista de solicitudes" hidden>
+       <button type="button" id="admin-inbox-active" aria-pressed="true">En bandeja</button>
+       <button type="button" id="admin-inbox-archived" aria-pressed="false">Archivadas</button>
+      </div>
       <form class="admin-filters" id="admin-search" data-portal-form>
        <label class="admin-search-field">Buscar<input name="search" type="search" placeholder="Referencia, cliente o servicio" maxlength="80"></label>
        <button type="submit" class="portal-small-button">Buscar</button>
@@ -45,7 +50,7 @@ function workspace(demo,profile,views){
       </div>
      </section>
      <section id="admin-detail" class="admin-detail panel" tabindex="-1" aria-label="Detalle de la solicitud">
-      <div class="admin-detail-empty"><h2>Selecciona una solicitud</h2><p>Abre un pedido o ticket de la bandeja para ver su información, responder o preparar una propuesta.</p></div>
+      ${emptyDetail}
      </section>
     </div>
    </section>
@@ -72,7 +77,7 @@ function workspace(demo,profile,views){
 function inboxEntry(entry,selected){
  const active=selected===entry.reference;
  return `<button type="button" class="admin-entry${active?' is-selected':''}" aria-pressed="${active}" data-reference="${esc(entry.reference)}">
-  <span class="admin-entry-top"><span>${entry.kind==='order'?'Pedido':'Ticket'} · ${esc(entry.reference)}</span><span>${dateLabel(entry.updated_at)}</span></span>
+  <span class="admin-entry-top"><span>${entry.kind==='order'?'Pedido':'Ticket'} · ${esc(entry.reference)}</span><span>${dateLabel(entry.archived_at||entry.updated_at)}</span></span>
   <b>${esc(entry.name)}</b><span>${esc(entry.service)}${entry.plan?' · '+esc(entry.plan):''}</span>
   ${badge(entry.status)}
   ${entry.mail_status==='failed'?'<small class="portal-warning">La notificación inicial por correo no pudo confirmarse.</small>':''}
@@ -91,11 +96,15 @@ function requestDetail(entry,messages,allowQuotes){
  ];
  if(entry.project_ref)facts.push(['Proyecto referido',esc(entry.project_ref)]);
  if(entry.due_date)facts.push(['Fecha objetivo',dateLabel(entry.due_date)]);
+ if(entry.archived_at)facts.push(['Archivada',dateLabel(entry.archived_at)]);
  facts.push(['Base estimada',entry.price===null?'A cotización':'$'+Number(entry.price).toFixed(2)+' USD'+(entry.coupon?' · '+esc(entry.coupon):'')],['Creado',dateLabel(entry.created_at)]);
  return `<div class="admin-detail-head">
   <div><p class="admin-record-ref">${entry.kind==='order'?'Pedido':'Ticket'} · ${esc(entry.reference)}</p><h2>${esc(entry.name)}</h2>
   <p class="admin-service">${esc(entry.service)}${entry.plan?' · '+esc(entry.plan):''}</p></div>
-  ${badge(entry.status)}
+  <div class="admin-request-actions">
+   ${badge(entry.status)}
+   ${Object.hasOwn(entry,'archived_at')?`<button type="button" class="portal-small-button" data-request-archive>${entry.archived_at?'Volver a la bandeja':'Archivar solicitud'}</button>`:''}
+  </div>
  </div>
  <div class="admin-detail-tabs" role="group" aria-label="Secciones de la solicitud">
   ${views.map(([id,label])=>`<button type="button" data-detail-view="${id}" aria-pressed="false" aria-controls="admin-record-${id}">${label}</button>`).join('')}
@@ -130,7 +139,7 @@ function requestDetail(entry,messages,allowQuotes){
 export async function initAdmin({demo=false}={}){
  const app=document.querySelector('#admin-app');if(!app)return;
  const request=demo?(await import('./portal-demo.js')).demoRequest:api;
- let selected=null,detailView='summary',page=0,staffName='',staffRole='';
+ let selected=null,detailView='summary',page=0,archivedInbox=false,staffName='',staffRole='';
  let listVersion=0,detailVersion=0;
  let openSignature,profile=null;
  const find=selector=>app.querySelector(selector);
@@ -146,6 +155,7 @@ export async function initAdmin({demo=false}={}){
   selected=null;
   detailView='summary';
   page=0;
+  archivedInbox=false;
   listVersion++;
   detailVersion++;
   function tab(view){
@@ -210,6 +220,19 @@ export async function initAdmin({demo=false}={}){
    };
   }
 
+  function switchInbox(archived){
+   if(archivedInbox===archived)return;
+   archivedInbox=archived;
+   page=0;
+   clearDetail();
+   find('#admin-list').replaceChildren();
+   find('#admin-inbox-active').setAttribute('aria-pressed',String(!archived));
+   find('#admin-inbox-archived').setAttribute('aria-pressed',String(archived));
+   find('#admin-inbox-title').textContent=archived?'Archivadas':'Bandeja';
+   load();
+  }
+  find('#admin-inbox-active').onclick=()=>switchInbox(false);
+  find('#admin-inbox-archived').onclick=()=>switchInbox(true);
   find('#admin-refresh').onclick=()=>load();
   const logout=find('#admin-logout');
   if(logout)logout.onclick=async()=>{
@@ -236,6 +259,14 @@ export async function initAdmin({demo=false}={}){
   });
  }
 
+ function clearDetail(){
+  selected=null;
+  detailView='summary';
+  detailVersion++;
+  find('#admin-detail').innerHTML=emptyDetail;
+  updateSelected();
+ }
+
  async function load(){
   const version=++listVersion;
   notice('Cargando solicitudes…');
@@ -244,12 +275,16 @@ export async function initAdmin({demo=false}={}){
   try{
    const data=await request('list',{
     kind:find('#admin-kind').value,status:find('#admin-status').value,
-    search:find('#admin-search').elements.search.value,page:String(page)
+    search:find('#admin-search').elements.search.value,page:String(page),archived:String(archivedInbox)
    });
    if(version!==listVersion)return;
+   if(!data.entries.length&&page>0){page=0;return load();}
+   find('#admin-inbox-tabs').hidden=!data.archiveAvailable;
+   if(data.archiveAvailable)find('#admin-inbox-archived').textContent='Archivadas ('+data.stats.archived+')';
    const metrics=[['Pedidos',data.stats.orders],['Tickets',data.stats.tickets],['Activos',data.stats.active],['Esperando al cliente',data.stats.waiting]];
    find('#admin-metrics').innerHTML=metrics.map(([label,value])=>`<article><span>${label}</span><strong>${esc(value)}</strong></article>`).join('');
-   find('#admin-list').innerHTML=data.entries.length?data.entries.map(entry=>inboxEntry(entry,selected)).join(''):'<p class="portal-empty">No hay solicitudes para estos filtros.</p>';
+   const noResults=archivedInbox?'No hay solicitudes archivadas para estos filtros.':'No hay solicitudes para estos filtros.';
+   find('#admin-list').innerHTML=data.entries.length?data.entries.map(entry=>inboxEntry(entry,selected)).join(''):`<p class="portal-empty">${noResults}</p>`;
    find('#admin-page').textContent='Página '+(page+1);
    find('#admin-previous').disabled=page===0;
    find('#admin-next').disabled=!data.hasMore;
@@ -278,6 +313,22 @@ export async function initAdmin({demo=false}={}){
    const detail=find('#admin-detail');
    const allowQuotes=!demo&&canAccess(profile,'proposals');
    detail.innerHTML=requestDetail(entry,messages,allowQuotes);
+   const archiveButton=detail.querySelector('[data-request-archive]');
+   if(archiveButton)archiveButton.onclick=async()=>{
+    const restoring=Boolean(entry.archived_at);
+    archiveButton.disabled=true;
+    notice(restoring?'Restaurando solicitud…':'Archivando solicitud…');
+    try{
+     await request(restoring?'restore':'archive',{reference},{version:entry.version});
+     if(version===detailVersion){
+      clearDetail();
+      find(archivedInbox?'#admin-inbox-archived':'#admin-inbox-active').focus();
+     }
+     await load();
+     notice(restoring?'La solicitud volvió a la bandeja.':'Solicitud archivada. Puedes recuperarla desde Archivadas.');
+    }catch(error){notice(error.message);}
+    finally{archiveButton.disabled=false;}
+   };
    const thread=detail.querySelector('.portal-thread');
    let quotesLoaded=false;
    function show(view){

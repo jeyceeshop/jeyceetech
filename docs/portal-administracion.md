@@ -60,6 +60,10 @@ Vuelve a entrar con la nueva contraseña de recuperación y activa la cuenta del
 6. Responde como cliente desde Seguimiento y comprueba el mensaje en la bandeja del equipo. La bandeja se actualiza con el botón **Actualizar bandeja**; no hay notificaciones push ni sincronización automática en tiempo real.
 7. Si activas **Notificar por correo**, revisa el resultado de la notificación y el buzón. La escritura en el portal se conserva aunque SMTP falle; la interfaz distingue ese caso y no invita a repetir una respuesta ya guardada.
 
+## Archivo de solicitudes
+
+Ejecuta [database/portal-request-archive.sql](../database/portal-request-archive.sql) en Supabase → SQL Editor para habilitar **Archivar solicitud**. Desde **Archivadas** puedes consultar el historial o devolver la solicitud a la bandeja. El cliente conserva su número de seguimiento y una respuesta nueva la devuelve a la bandeja. Las cuentas con permiso de Solicitudes pueden archivarlas y restaurarlas. La actividad queda registrada en las cuentas individuales.
+
 ## Qué se puede gestionar
 
 - Bandeja con búsqueda, filtros por tipo/estado, métricas y paginación de 50 registros.

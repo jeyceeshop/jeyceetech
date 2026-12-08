@@ -9,11 +9,13 @@ import {activateOwner,changeStaff,sessionHash,staffLogin} from './staff-accounts
 import {canAccess} from '../src/staff-permissions.js';
 import {notifyPortal} from './portal-email.js';
 import {serviceStatuses,portalReferencePattern,storageReference} from '../src/portal-data.js';
+const archiveActions = ['archive','restore'];
+const archiveSetupMessage = 'Ejecuta database/portal-request-archive.sql en Supabase para habilitar el archivo de solicitudes.';
 const teamActions = ['staff-create','staff-save','staff-toggle','staff-pin'];
 const pinSetupMessage = 'Ejecuta la versión actual de database/portal-staff-accounts.sql en Supabase para habilitar el acceso con PIN.';
 
 function requiredPermission(action) {
- if (['list','detail','update','reply','note'].includes(action)) return 'requests';
+ if (['list','detail','update','reply','note',...archiveActions].includes(action)) return 'requests';
  if (['agenda','task-save'].includes(action)) return 'agenda';
  if (['content','content-save'].includes(action)) return 'content';
  if (action === 'quote-confirm-payment') return 'payments';
@@ -101,7 +103,11 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
   if(action==='list'&&req.method==='GET'){
    const kind=['order','ticket'].includes(req.query?.kind)?req.query.kind:'',status=serviceStatuses.some(s=>s.id===req.query?.status)?req.query.status:'';
    const rawSearch=String(req.query?.search||'').replace(/[^\p{L}\p{N} @._+-]/gu,'').slice(0,80),search=/^(?:JC-)?\d{4,8}$/i.test(rawSearch)?storageReference(rawSearch.toUpperCase()):rawSearch,page=Math.max(0,Math.min(10000,parseInt(req.query?.page,10)||0));
-   const [list,stats]=await Promise.all([db.list({kind,status,search,page}),db.stats()]);return send(200,{...list,entries:list.entries.map(adminEntry),stats,page});
+   const archived=req.query?.archived==='true',stats=await db.stats();
+   const archiveAvailable=Number.isInteger(stats.archived);
+   if(archived&&!archiveAvailable)return send(503,{error:archiveSetupMessage});
+   const list=await db.list({kind,status,search,page,archived,archiveAvailable});
+   return send(200,{...list,entries:list.entries.map(adminEntry),stats,page,archiveAvailable});
   }
   if(action==='agenda'&&req.method==='GET')return send(200,await readAgenda(db,req.query));
   if(action==='task-save'&&req.method==='POST')return send(200,await saveAgendaTask(db,readJson(req)));
@@ -114,6 +120,15 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
   }
   const reference=storageReference(String(req.query?.reference||'').trim().toUpperCase());if(!portalReferencePattern.test(reference))return send(400,{error:'Referencia no válida.'});
   if(action==='detail'&&req.method==='GET'){const entry=await db.find(reference);if(!entry)return send(404,{error:'No encontramos esa solicitud.'});return send(200,{entry:adminEntry(entry),messages:await db.messages(reference)});}
+  if(req.method==='POST'&&archiveActions.includes(action)){
+   const data=readJson(req);
+   if(!Number.isInteger(data.version)||data.version<1||data.version>2147483646)return send(400,{error:'Recarga la solicitud antes de moverla.'});
+   const current=await db.find(reference);
+   if(!current)return send(404,{error:'No encontramos esa solicitud.'});
+   if(!Object.hasOwn(current,'archived_at'))return send(503,{error:archiveSetupMessage});
+   const entry=await db.action(reference,data.version,action,{});
+   return entry?send(200,{entry:adminEntry(entry)}):send(404,{error:'No encontramos esa solicitud.'});
+  }
   if(req.method==='GET'&&action==='quotes')return send(200,{quotes:await db.quotes(reference)});
   if(req.method==='POST'&&['quote-save','quote-send','quote-resend','quote-withdraw','quote-confirm-payment'].includes(action))return send(200,await administerQuote(action,reference,{...readJson(req,70000),...signature},{db,env,notifier}));
   if(req.method!=='POST'||!['update','reply','note'].includes(action))return send(405,{error:'Acción o método no permitido.'});

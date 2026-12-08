@@ -9,6 +9,8 @@ const activityLabels={
  'staff-toggle':'Cambió el acceso de una cuenta',
  'staff-pin':'Renovó un PIN',
  update:'Actualizó una solicitud',
+ archive:'Archivó una solicitud',
+ restore:'Restauró una solicitud',
  reply:'Respondió al cliente',
  note:'Agregó una nota interna',
  'task-save':'Guardó una tarea',

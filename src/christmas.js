@@ -11,11 +11,13 @@ function decorateHome(hero) {
   const flake=document.createElement('span');
   flake.style.setProperty('--flake-x',((i*31+7)%99)+'%');
   flake.style.setProperty('--flake-size',(2+i%3)+'px');
-  flake.style.setProperty('--flake-delay',((i%7)*0.14)+'s');
-  flake.style.setProperty('--flake-time',(2.8+(i%5)*0.25)+'s');
+  const flakeTime=8+(i%7)*0.8;
+  flake.style.setProperty('--flake-delay',(-flakeTime*((i*17)%24)/24)+'s');
+  flake.style.setProperty('--flake-time',flakeTime+'s');
+  flake.style.setProperty('--flake-drift',((i%5)-2)*16+'px');
   snow.append(flake);
  }
- hero.append(snow);
+ document.body.append(snow);
 
  const card=document.createElement('section');
  card.className='christmas-section';

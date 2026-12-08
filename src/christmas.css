@@ -1,9 +1,5 @@
-.home-hero:has(.christmas-snow) {
-  position: relative;
-}
-
 .christmas-snow {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 2;
   overflow: hidden;
@@ -20,18 +16,19 @@
   background: #fff2e9;
   box-shadow: 0 0 5px #ffe0c88c;
   opacity: 0;
-  animation: christmas-flurry var(--flake-time) ease-out var(--flake-delay) both;
+  animation: christmas-flurry var(--flake-time) linear var(--flake-delay) infinite;
 }
 
 body:has(.mothers-day-dialog[open]) .christmas-snow span {
   animation-play-state: paused;
+  visibility: hidden;
 }
 
 @keyframes christmas-flurry {
-  0% { transform: translate3d(0, -8px, 0); }
+  0% { transform: translate3d(0, -8px, 0); opacity: 0; }
   16% { opacity: .68; }
   75% { opacity: .48; }
-  100% { transform: translate3d(36px, min(60vh, 440px), 0); opacity: 0; }
+  100% { transform: translate3d(var(--flake-drift), calc(100dvh + 8px), 0); opacity: 0; }
 }
 
 .christmas-section {

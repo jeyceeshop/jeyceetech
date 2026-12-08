@@ -18,11 +18,9 @@ import {initContact} from './contact.js';
 import {services,contactUrl,serviceGroups} from './catalog.js';
 import {products} from './premium.js';
 import {advisoryBalance} from './offers.js';
-import {initPromotion} from './commercial.js';
 import {priceLabel} from './pricing.js';
 import {renderHome} from './home.js';
 import {renderPage,planCards,serviceCards,note,orderSummary,escape} from './pages.js';
-initPromotion();
 const contentSnapshot=await initializeContent(location.pathname);
 let path=location.pathname.replace(/\/+$/,'')||'/';
 

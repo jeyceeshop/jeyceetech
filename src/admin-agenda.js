@@ -11,6 +11,19 @@ const dateText=day=>dateFormat.format(new Date(day+'T00:00:00Z'));
 const normalized=value=>value.trim().toLocaleLowerCase('es-PA');
 const options=(labels,value)=>Object.entries(labels).map(([id,label])=>`<option value="${id}" ${id===value?'selected':''}>${label}</option>`).join('');
 
+function taskAssignee(names,current){
+ if(!names.length){
+  return `<label>Responsable<input name="assignee" list="agenda-owners" required minlength="2" maxlength="100" value="${esc(current)}"></label>`;
+ }
+ const options=[...new Set([...names,current].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+ return `<label>Responsable<select name="assigneeChoice" required>
+  <option value="">Selecciona un responsable</option>
+  ${options.map(name=>`<option value="name:${esc(name)}" ${name===current?'selected':''}>${esc(name)}</option>`).join('')}
+  <option value="manual">Otro responsable…</option>
+ </select></label>
+ <label hidden>Nombre del responsable<input name="assignee" minlength="2" maxlength="100" disabled></label>`;
+}
+
 function taskButtons(item){
  const id=esc(item.id),title=esc(item.title);
  const button=(action,label,style='')=>`<button class="portal-small-button ${style}" type="button"
@@ -60,7 +73,7 @@ function agendaDays(range,totals,today,selected,mode){
 
 export function initAdminAgenda(panel,{request,getStaffName,openRequest}){
  const today=panamaDate();
- let mode='week',anchor=today,selected='',items=[],revision=0,saving=false;
+ let mode='week',anchor=today,selected='',items=[],assignees=[],revision=0,saving=false;
  const changingTasks=new Set();
  panel.innerHTML=`<div class="agenda-head">
   <div><h1>Agenda y tareas</h1><p>Organiza entregas, reuniones y seguimientos del equipo. Horario de Panamá.</p></div>
@@ -97,6 +110,7 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest}){
  const notice=find('[data-agenda-notice]'),calendar=find('[data-agenda-calendar]');
  const list=find('[data-agenda-items]'),dialog=find('dialog');
  const period=find('.agenda-period'),heading=find('[data-agenda-heading]');
+ const addTask=find('[data-agenda-add]');
 
  function filteredItems(){
   return items.filter(item=>(!owner.value.trim()||normalized(item.assignee)===normalized(owner.value))
@@ -140,7 +154,7 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest}){
  }
 
  function refreshFilters(){
-  const names=[...new Set(items.map(item=>item.assignee).concat(getStaffName().trim(),owner.value.trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+  const names=[...new Set([...assignees,...items.map(item=>item.assignee),getStaffName().trim(),owner.value.trim()].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
   find('#agenda-owners').innerHTML=names.map(name=>`<option value="${esc(name)}"></option>`).join('');
   const labels=new Map(items.flatMap(item=>item.tags).map(label=>[normalized(label),label]));
   const previous=tag.value;
@@ -152,19 +166,23 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest}){
  async function load({keepNotice=false}={}){
   const current=++revision,range=agendaRange(mode,anchor,today),assignee=owner.value.trim();
   if(!keepNotice)notice.textContent='Cargando agenda…';
+  addTask.disabled=true;
   items=[];
   paint();
   try{
-   const data=mode==='mine'&&!assignee?{items:[]}:await request('agenda',{
+   const data=mode==='mine'&&!assignee?{items:[],assignees}:await request('agenda',{
     ...range,...(mode==='mine'?{assignee,overdue:'true'}:{})
    });
    if(current!==revision)return;
    items=data.items;
+   assignees=data.assignees||[];
    refreshFilters();
    paint();
    if(!keepNotice)notice.textContent='';
   }catch(error){
    if(current===revision)notice.textContent=error.message;
+  }finally{
+   if(current===revision)addTask.disabled=false;
   }
  }
 
@@ -173,7 +191,7 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest}){
   find('[data-agenda-editor]').innerHTML=`<form data-portal-form>
    <h3 id="agenda-editor-title">${task?'Editar tarea':'Nueva tarea'}</h3>
    <label>Título<input name="title" required minlength="2" maxlength="120" value="${esc(props.title)}"></label>
-   <label>Responsable<input name="assignee" list="agenda-owners" required minlength="2" maxlength="100" value="${esc(props.assignee)}"></label>
+   ${taskAssignee(assignees,props.assignee)}
    <div class="form-row">
     <label>Fecha<input name="due_date" type="date" required value="${esc(props.due_date)}"></label>
     <label>Hora en Panamá (opcional)<input name="due_time" type="time" value="${esc(props.due_time?.slice(0,5))}"></label>
@@ -193,17 +211,27 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest}){
    </div>
   </form>`;
   const form=dialog.querySelector('form'),save=form.querySelector('[type="submit"]'),cancel=form.querySelector('[data-agenda-dismiss]');
+  const choice=form.elements.assigneeChoice,manual=form.elements.assignee;
+  if(choice)choice.onchange=()=>{
+   const custom=choice.value==='manual';
+   manual.disabled=!custom;
+   manual.required=custom;
+   manual.parentElement.hidden=!custom;
+   if(custom)manual.focus();
+  };
   cancel.onclick=()=>dialog.close();
   form.onsubmit=async event=>{
    event.preventDefault();
    if(saving)return;
-   const values=Object.fromEntries(new FormData(form)),message=form.querySelector('[data-agenda-editor-notice]');
+   const {assigneeChoice,...values}=Object.fromEntries(new FormData(form));
+   const message=form.querySelector('[data-agenda-editor-notice]');
+   const assignee=assigneeChoice&&assigneeChoice!=='manual'?assigneeChoice.slice('name:'.length):values.assignee;
    const tags=values.tags.split(',').map(label=>label.trim()).filter(Boolean);
    if(tags.length>8||tags.some(label=>label.length>24)){message.textContent='Agrega hasta ocho etiquetas de 24 caracteres.';return;}
    saving=save.disabled=cancel.disabled=true;
    message.textContent='Guardando…';
    try{
-    const {task:updated}=await request('task-save',{}, {...values,tags,id:props.id,version:props.version});
+    const {task:updated}=await request('task-save',{}, {...values,assignee,tags,id:props.id,version:props.version});
     if(mode!=='mine'){anchor=updated.due_date;selected=updated.due_date;}
     dialog.close();
     notice.textContent='Tarea guardada.';
@@ -245,7 +273,7 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest}){
  }
 
  dialog.addEventListener('cancel',event=>{if(saving)event.preventDefault();});
- find('[data-agenda-add]').onclick=()=>edit();
+ addTask.onclick=()=>edit();
  panel.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{
   if(mode===button.dataset.mode)return;
   mode=button.dataset.mode;selected='';

@@ -19,9 +19,12 @@ export async function demoRequest(action,params={},data={}){
    due_date:row.due_date,entry_reference:row.reference,tags:[]
   }))];
   const assignee=params.assignee?.trim().toLowerCase();
-  return {items:structuredClone(items.filter(item=>(!assignee||assignee===item.assignee.toLowerCase())
-   &&(item.due_date>=params.from&&item.due_date<=params.to||
-      params.overdue==='true'&&item.due_date<params.from&&!closedTask(item.status))))};
+  return {
+   items:structuredClone(items.filter(item=>(!assignee||assignee===item.assignee.toLowerCase())
+    &&(item.due_date>=params.from&&item.due_date<=params.to||
+       params.overdue==='true'&&item.due_date<params.from&&!closedTask(item.status)))),
+   assignees:['Equipo web','Equipo de diseño','Equipo comercial']
+  };
  }
  if(action==='task-action'){
   const index=tasks.findIndex(task=>task.id===data.id);

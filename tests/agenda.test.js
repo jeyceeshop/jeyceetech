@@ -55,8 +55,9 @@ test('staff can manage versioned tasks independently of ticket dates in the priv
   assert.equal((await save(revised)).body.task.version,2);
   assert.equal((await save({...revised,title:'Edición simultánea'})).code,409);
   await pg.exec(migration);
-  const agenda=(await call('agenda',{query:range})).body.items;
+  const {items:agenda,assignees}=(await call('agenda',{query:range})).body;
   assert.equal(agenda.length,2);
+  assert.deepEqual(assignees,[]);
   assert.ok(agenda.some(item=>item.source==='request'&&item.kind==='ticket'&&!item.quick_actions));
   const scheduled=agenda.find(item=>item.source==='task');
   assert.equal(scheduled.status,'in_progress');

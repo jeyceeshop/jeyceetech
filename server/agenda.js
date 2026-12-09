@@ -28,12 +28,16 @@ function savedTask(item){
  return {task:safeItem(item)};
 }
 
-export async function readAgenda(db,query){
+export async function readAgenda(db,query,{includeStaff=false}={}){
  const {from,to}=query;
  if(!validDate(from)||!validDate(to)||to<from||(Date.parse(to)-Date.parse(from))/86400000>40)fail('Selecciona un periodo de hasta 41 días.');
  const assignee=shortText(query.assignee??'',0,100,'Revisa el nombre del responsable.');
  const includeOverdue=query.overdue==='true'&&!!assignee;
- return {items:(await db.agenda({from,to,assignee,includeOverdue})).map(safeItem)};
+ const [items,staff]=await Promise.all([
+  db.agenda({from,to,assignee,includeOverdue}),
+  includeStaff?db.staffDirectory():[]
+ ]);
+ return {items:items.map(safeItem),assignees:staff.filter(account=>account.active).map(account=>account.name)};
 }
 
 export async function saveAgendaTask(db,data){

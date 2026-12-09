@@ -147,4 +147,4 @@ Instala o actualiza la agenda ejecutando [portal-agenda.sql](../database/portal-
 
 En Administración **Agenda y tareas** muestra la semana, el mes o **Mi trabajo**. Los pedidos y tickets con fecha objetivo aparecen automáticamente y se siguen editando desde el detalle de la solicitud. Las tareas internas admiten responsable, fecha, hora de Panamá, etiquetas, tipo, prioridad, estado y referencias vinculadas. Sus datos no aparecen en el seguimiento público. Desde cada tarea puedes ponerla en curso, completarla, reabrirla o eliminarla con confirmación.
 
-**Mi trabajo** filtra por el nombre de la firma de atención o por el responsable seleccionado. La vista emplea el acceso compartido actual. En la demostración los cambios se conservan solo hasta recargar.
+Al crear o editar una tarea puedes elegir a cualquier integrante con cuenta activa en Equipo. **Mi trabajo** muestra las tareas del perfil actual o del responsable elegido. En la demostración los cambios se conservan hasta recargar.

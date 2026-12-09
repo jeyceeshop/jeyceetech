@@ -109,7 +109,7 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
    const list=await db.list({kind,status,search,page,archived,archiveAvailable});
    return send(200,{...list,entries:list.entries.map(adminEntry),stats,page,archiveAvailable});
   }
-  if(action==='agenda'&&req.method==='GET')return send(200,await readAgenda(db,req.query));
+  if(action==='agenda'&&req.method==='GET')return send(200,await readAgenda(db,req.query,{includeStaff:installed}));
   if(action==='task-save'&&req.method==='POST')return send(200,await saveAgendaTask(db,readJson(req)));
   if(action==='task-action'&&req.method==='POST')return send(200,await changeAgendaTask(db,readJson(req)));
   if(action==='content'&&req.method==='GET')return send(200,await publishedContent({env,store:db}));

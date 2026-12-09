@@ -148,11 +148,21 @@ test('individual portal accounts enforce identity, permissions, audit and sessio
   assert.equal(quote.code,200,JSON.stringify(quote.data));
   assert.equal(quote.data.quote.staff_name,person.name);
 
+  const angeline=await post('staff-create',{name:'Angeline de prueba',title:'Comercial',permissions:['requests']},owner);
+  assert.equal(angeline.code,200);
+  const dates={from:'2026-12-07',to:'2026-12-13'};
+  const agenda=await call('agenda',{cookie:commercial,query:dates});
+  assert.equal(agenda.code,200);
+  assert.deepEqual(agenda.data.items,[]);
+  assert.ok(agenda.data.assignees.includes(angeline.data.profile.name));
+  assert.ok(agenda.data.assignees.every(name=>typeof name==='string'));
+
   const task=await post('task-save',{
-   id:randomUUID(),version:0,title:'Seguimiento comercial',description:'',assignee:person.name,
+   id:randomUUID(),version:0,title:'Seguimiento comercial',description:'',assignee:angeline.data.profile.name,
    kind:'task',priority:'normal',status:'pending',due_date:'2026-12-08',tags:['comercial']
   },commercial);
   assert.equal(task.code,200,JSON.stringify(task.data));
+  assert.equal(task.data.task.assignee,angeline.data.profile.name);
   const history=await call('staff-history',{cookie:owner});
   assert.ok(history.data.events.some(event=>event.actor_name===person.name&&event.action==='task-save'));
   assert.ok(history.data.events.some(event=>event.actor_name===person.name&&event.action==='reply'));
@@ -187,6 +197,9 @@ test('individual portal accounts enforce identity, permissions, audit and sessio
   assert.equal(disabled.code,200);
   assert.equal((await call('session',{cookie:concurrent.cookie})).code,401);
   assert.equal((await signIn(reset.data.pin)).code,401);
+  const activeAssignees=(await call('agenda',{cookie:owner,query:dates})).data.assignees;
+  assert.ok(!activeAssignees.includes(person.name));
+  assert.ok(activeAssignees.includes(angeline.data.profile.name));
   for(let attempt=0;attempt<10;attempt++)assert.equal((await post('login',{pin:'89417'},'','203.0.113.9')).code,401);
   assert.equal((await post('login',{pin:'89417'},'','203.0.113.9')).code,429);
 

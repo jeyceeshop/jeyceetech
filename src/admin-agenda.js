@@ -11,6 +11,18 @@ const dateText=day=>dateFormat.format(new Date(day+'T00:00:00Z'));
 const normalized=value=>value.trim().toLocaleLowerCase('es-PA');
 const options=(labels,value)=>Object.entries(labels).map(([id,label])=>`<option value="${id}" ${id===value?'selected':''}>${label}</option>`).join('');
 
+function taskButtons(item){
+ const id=esc(item.id),title=esc(item.title);
+ const button=(action,label,style='')=>`<button class="portal-small-button ${style}" type="button"
+  data-task="${id}" data-task-action="${action}" aria-label="${label} ${title}">${label}</button>`;
+ const edit=button('','Editar');
+ if(!item.quick_actions)return edit;
+ const progress=closedTask(item.status)?button('pending','Reabrir'):`
+  ${button('completed','Completar','agenda-complete')}
+  ${item.status==='pending'?button('in_progress','Poner en curso'):''}`;
+ return progress+edit+button('delete','Eliminar','agenda-delete');
+}
+
 function agendaItem(item,today,showReference){
  const task=item.source==='task';
  const reference=item.quote_number||item.entry_reference;
@@ -27,7 +39,7 @@ function agendaItem(item,today,showReference){
    ${item.description?`<p class="agenda-description">${esc(item.description)}</p>`:''}
   </div>
   <div class="agenda-item-actions">
-   ${task?`<button class="portal-small-button" type="button" data-task="${esc(item.id)}" aria-label="Editar ${esc(item.title)}">Editar</button>`:''}
+   ${task?taskButtons(item):''}
    ${item.entry_reference&&showReference?`<button class="portal-small-button" type="button" data-agenda-reference="${esc(item.entry_reference)}">Ver ${item.kind==='ticket'?'ticket':'solicitud'}</button>`:''}
   </div>
  </article>`;
@@ -49,6 +61,7 @@ function agendaDays(range,totals,today,selected,mode){
 export function initAdminAgenda(panel,{request,getStaffName,openRequest}){
  const today=panamaDate();
  let mode='week',anchor=today,selected='',items=[],revision=0,saving=false;
+ const changingTasks=new Set();
  panel.innerHTML=`<div class="agenda-head">
   <div><h1>Agenda y tareas</h1><p>Organiza entregas, reuniones y seguimientos del equipo. Horario de Panamá.</p></div>
   <button type="button" class="button light" data-agenda-add>Nueva tarea</button>
@@ -73,7 +86,7 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest}){
  </div>
  <div class="agenda-calendar" data-agenda-calendar></div>
  <section class="agenda-list" aria-label="Actividades">
-  <div class="agenda-list-heading"><h3 data-agenda-list-title>Actividades del periodo</h3><button type="button" class="portal-small-button" data-agenda-clear-day hidden>Ver todo el periodo</button></div>
+  <div class="agenda-list-heading"><h3 data-agenda-list-title tabindex="-1">Actividades del periodo</h3><button type="button" class="portal-small-button" data-agenda-clear-day hidden>Ver todo el periodo</button></div>
   <p class="form-note" role="status" data-agenda-notice></p>
   <div data-agenda-items></div>
  </section>
@@ -203,6 +216,34 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest}){
   form.elements.title.focus();
  }
 
+ async function changeTask(task,action,button){
+  const deleting=action==='delete';
+  if(deleting&&!confirm('¿Eliminar la tarea «'+task.title+'»?'))return;
+  const restoreFocus=document.activeElement===button;
+  changingTasks.add(task.id);
+  button.disabled=true;
+  notice.textContent=deleting?'Eliminando tarea…':'Actualizando tarea…';
+  try{
+   await request('task-action',{},{
+    id:task.id,version:task.version,operation:deleting?'delete':'status',status:deleting?undefined:action
+   });
+   notice.textContent={
+    delete:'Tarea eliminada.',
+    pending:'Tarea reabierta.',
+    in_progress:'Tarea en curso.',
+    completed:'Tarea completada.'
+   }[action];
+   await load({keepNotice:true});
+   if(restoreFocus)(list.querySelector(`[data-task="${task.id}"]`)||find('[data-agenda-list-title]')).focus();
+  }catch(error){
+   notice.textContent=error.message;
+   if(error.status===404||error.status===409)await load({keepNotice:true});
+  }finally{
+   changingTasks.delete(task.id);
+   button.disabled=false;
+  }
+ }
+
  dialog.addEventListener('cancel',event=>{if(saving)event.preventDefault();});
  find('[data-agenda-add]').onclick=()=>edit();
  panel.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{
@@ -237,7 +278,12 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest}){
  list.addEventListener('click',event=>{
   const button=event.target.closest('button');
   if(!button)return;
-  if(button.dataset.task)edit(items.find(item=>item.id===button.dataset.task));
+  if(button.dataset.task){
+   const task=items.find(item=>item.id===button.dataset.task);
+   if(!task||changingTasks.has(task.id))return;
+   if(button.dataset.taskAction)changeTask(task,button.dataset.taskAction,button);
+   else edit(task);
+  }
   if(button.dataset.agendaReference)openRequest(button.dataset.agendaReference);
  });
  return load;

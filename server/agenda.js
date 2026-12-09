@@ -3,6 +3,12 @@ import {displayReference,portalReferencePattern,storageReference} from '../src/p
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function fail(message,status=400){throw Object.assign(Error(message),{status});}
+function checkTaskVersion(id,version,minimum=0){
+ if(typeof id!=='string'||!uuid.test(id)||!Number.isInteger(version)||version<minimum||version>2147483646){
+  fail('Recarga la tarea antes de continuar.');
+ }
+}
+function validTaskStatus(status){return typeof status==='string'&&Object.hasOwn(taskStatuses,status);}
 function validDate(value){
  return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&!value.startsWith('0000')
   && Number.isFinite(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
@@ -15,6 +21,13 @@ function safeItem(item){
  return {...item,entry_reference:item.entry_reference?displayReference(item.entry_reference):null};
 }
 
+function savedTask(item){
+ if(!item)fail('No encontramos esa tarea.',404);
+ if(item.conflict)fail('Alguien actualizó esta tarea. Recarga la agenda para revisar la versión actual.',409);
+ if(item.unknown_reference)fail('No encontramos la solicitud, ticket o propuesta vinculada.',404);
+ return {task:safeItem(item)};
+}
+
 export async function readAgenda(db,query){
  const {from,to}=query;
  if(!validDate(from)||!validDate(to)||to<from||(Date.parse(to)-Date.parse(from))/86400000>40)fail('Selecciona un periodo de hasta 41 días.');
@@ -25,8 +38,8 @@ export async function readAgenda(db,query){
 
 export async function saveAgendaTask(db,data){
  const {id,version,kind,priority,status,due_date,due_time='',tags}=data;
- if(typeof id!=='string'||!uuid.test(id)||!Number.isInteger(version)||version<0||version>2147483646)fail('Recarga la tarea antes de guardarla.');
- if(typeof kind!=='string'||typeof priority!=='string'||typeof status!=='string'||!Object.hasOwn(taskKinds,kind)||!Object.hasOwn(taskPriorities,priority)||!Object.hasOwn(taskStatuses,status))fail('Revisa el tipo, prioridad y estado.');
+ checkTaskVersion(id,version);
+ if(typeof kind!=='string'||typeof priority!=='string'||!Object.hasOwn(taskKinds,kind)||!Object.hasOwn(taskPriorities,priority)||!validTaskStatus(status))fail('Revisa el tipo, prioridad y estado.');
  if(!validDate(due_date)||typeof due_time!=='string'||due_time&&!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(due_time))fail('Revisa la fecha y la hora.');
  if(!Array.isArray(tags)||tags.length>8)fail('Agrega hasta ocho etiquetas de 24 caracteres.');
  const labels=new Map();
@@ -44,8 +57,15 @@ export async function saveAgendaTask(db,data){
   assignee:shortText(data.assignee,2,100,'Indica un responsable.'),
   description:data.description.trim(),kind,priority,status,due_date,due_time:due_time||null,tags:[...labels.values()],link
  });
- if(!item)fail('No encontramos esa tarea.',404);
- if(item.conflict)fail('Alguien actualizó esta tarea. Recarga la agenda para revisar la versión actual.',409);
- if(item.unknown_reference)fail('No encontramos la solicitud, ticket o propuesta vinculada.',404);
- return {task:safeItem(item)};
+ return savedTask(item);
+}
+
+export async function changeAgendaTask(db,data){
+ const {id,version,operation,status}=data;
+ checkTaskVersion(id,version,1);
+ if(operation!=='delete'&&(operation!=='status'||!validTaskStatus(status))){
+  fail('Selecciona una acción y un estado válidos para la tarea.');
+ }
+ const changes=operation==='delete'?{operation}:{operation,status};
+ return savedTask(await db.saveTask(id,version,changes));
 }

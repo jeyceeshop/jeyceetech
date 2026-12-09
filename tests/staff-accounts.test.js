@@ -162,6 +162,12 @@ test('individual portal accounts enforce identity, permissions, audit and sessio
   assert.equal(edited.code,200);
   assert.equal((await call('list',{cookie:commercial})).code,403);
   assert.equal((await call('agenda',{cookie:commercial,query:{from:'2026-12-07',to:'2026-12-13'}})).code,200);
+  const {id,version}=task.data.task;
+  const complete=await post('task-action',{id,version,operation:'status',status:'completed'},commercial);
+  assert.equal(complete.code,200);
+  assert.equal(complete.data.task.status,'completed');
+  const deleted=await post('task-action',{id,version:complete.data.task.version,operation:'delete'},commercial);
+  assert.equal(deleted.code,200);
   const replacement='096472';
   const resetData={id:person.id,version:edited.data.profile.version};
   assert.equal((await post('staff-pin',{...resetData,...staffCredential},owner)).code,409);

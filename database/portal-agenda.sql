@@ -1,4 +1,4 @@
--- Ejecuta después de instalar portal.sql y las propuestas comerciales.
+-- Ejecuta después de instalar portal.sql y las propuestas comerciales. Usa el archivo completo para actualizar una agenda existente.
 begin;
 
 create table if not exists public.portal_tasks (
@@ -28,7 +28,7 @@ create or replace function public.portal_agenda(
 ) returns jsonb
 language sql stable security definer set search_path='' as $$
  with items as (
-  select t.due_date,t.id::text as key,to_jsonb(t)||jsonb_build_object('source','task') as item
+  select t.due_date,t.id::text as key,to_jsonb(t)||jsonb_build_object('source','task','quick_actions',true) as item
   from public.portal_tasks t
   where (p_assignee='' or lower(trim(t.assignee))=lower(p_assignee))
   and (t.due_date between p_from and p_to
@@ -49,8 +49,30 @@ $$;
 create or replace function public.portal_save_task(p_id uuid,p_version integer,p_task jsonb)
 returns jsonb
 language plpgsql security definer set search_path='' as $$
-declare current_task public.portal_tasks; requested public.portal_tasks; link text;
+declare
+ current_task public.portal_tasks; requested public.portal_tasks; link text;
+ task_action text:=p_task->>'operation'; next_status text:=p_task->>'status';
 begin
+ if task_action is not null then
+  if p_version<1 or task_action not in ('status','delete') then
+   raise exception 'invalid_task_action';
+  end if;
+  select * into current_task from public.portal_tasks where id=p_id for update;
+  if not found then return null; end if;
+  if current_task.version<>p_version then return jsonb_build_object('conflict',true); end if;
+  if task_action='delete' then
+   delete from public.portal_tasks where id=p_id;
+  else
+   if next_status is null or next_status not in ('pending','in_progress','completed','cancelled') then
+    raise exception 'invalid_task_status';
+   end if;
+   if current_task.status=next_status then return jsonb_build_object('conflict',true); end if;
+   update public.portal_tasks set status=next_status,version=version+1,updated_at=now()
+   where id=p_id returning * into current_task;
+  end if;
+  return to_jsonb(current_task)||jsonb_build_object('source','task','quick_actions',true);
+ end if;
+
  requested:=jsonb_populate_record(null::public.portal_tasks,p_task);
  link:=coalesce(p_task->>'link','');
  if link like 'COT-%' then

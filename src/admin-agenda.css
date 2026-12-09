@@ -122,6 +122,9 @@
   gap: 7px;
 }
 
+.agenda-item-actions .agenda-complete { border-color: #b8896e; }
+.agenda-item-actions .agenda-delete { color: #ffb8a5; }
+
 .agenda-tags {
   display: flex;
   flex-wrap: wrap;

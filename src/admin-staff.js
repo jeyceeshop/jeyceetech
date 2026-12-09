@@ -13,7 +13,7 @@ const activityLabels={
  restore:'Restauró una solicitud',
  reply:'Respondió al cliente',
  note:'Agregó una nota interna',
- 'task-save':'Guardó una tarea',
+ 'task-save':'Gestionó una tarea',
  'content-save':'Publicó contenido',
  'quote-save':'Guardó una propuesta',
  'quote-send':'Publicó una propuesta',

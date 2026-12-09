@@ -14,7 +14,7 @@ const tasks=[
 ];
 export async function demoRequest(action,params={},data={}){
  if(action==='agenda'){
-  const items=[...tasks,...rows.filter(row=>row.due_date).map(row=>({
+  const items=[...tasks.map(task=>({...task,quick_actions:true})),...rows.filter(row=>row.due_date).map(row=>({
    source:'request',title:row.service,kind:row.kind,status:row.status,assignee:row.assignee,
    due_date:row.due_date,entry_reference:row.reference,tags:[]
   }))];
@@ -22,6 +22,15 @@ export async function demoRequest(action,params={},data={}){
   return {items:structuredClone(items.filter(item=>(!assignee||assignee===item.assignee.toLowerCase())
    &&(item.due_date>=params.from&&item.due_date<=params.to||
       params.overdue==='true'&&item.due_date<params.from&&!closedTask(item.status))))};
+ }
+ if(action==='task-action'){
+  const index=tasks.findIndex(task=>task.id===data.id);
+  if(index<0)throw Error('Tarea de ejemplo no encontrada.');
+  const task=tasks[index];
+  if(task.version!==data.version)throw Error('Recarga la tarea de ejemplo.');
+  if(data.operation==='delete')tasks.splice(index,1);
+  else tasks[index]={...task,status:data.status,version:task.version+1};
+  return {task:structuredClone(data.operation==='delete'?task:tasks[index])};
  }
  if(action==='task-save'){
   const existing=tasks.findIndex(task=>task.id===data.id);

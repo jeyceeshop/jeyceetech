@@ -13,7 +13,7 @@ test('the agenda uses Monday weeks and real month boundaries',()=>{
  assert.deepEqual(agendaRange('mine','2026-12-08','2026-12-20'),{from:'2026-12-20',to:'2027-01-19'});
 });
 
-test('staff can save a versioned task and see it and existing ticket dates in the private agenda',async()=>{
+test('staff can manage versioned tasks independently of ticket dates in the private agenda',async()=>{
  const {pg,db,entry}=await fixture();
  try{
   const migration=await readFile(new URL('../database/portal-agenda.sql',import.meta.url),'utf8');
@@ -57,14 +57,34 @@ test('staff can save a versioned task and see it and existing ticket dates in th
   await pg.exec(migration);
   const agenda=(await call('agenda',{query:range})).body.items;
   assert.equal(agenda.length,2);
-  assert.ok(agenda.some(item=>item.source==='request'&&item.kind==='ticket'));
-  assert.ok(agenda.some(item=>item.source==='task'&&item.status==='in_progress'));
+  assert.ok(agenda.some(item=>item.source==='request'&&item.kind==='ticket'&&!item.quick_actions));
+  const scheduled=agenda.find(item=>item.source==='task');
+  assert.equal(scheduled.status,'in_progress');
+  assert.equal(scheduled.quick_actions,true);
   assert.ok(!JSON.stringify(agenda).includes('cliente@example.test'));
   const mine={from:'2026-12-08',to:'2026-12-13',assignee:'ana',overdue:'true'};
   assert.equal((await call('agenda',{query:mine})).body.items.length,2);
   assert.deepEqual((await call('agenda',{query:{...mine,assignee:'Otro'}})).body.items,[]);
-  assert.equal((await save({...revised,version:2,status:'completed'})).code,200);
+  const action=(data,auth=true)=>call('task-action',{method:'POST',data:{id:task.id,...data},auth});
+  assert.equal((await action({version:2,operation:'delete'},false)).code,401);
+  assert.equal((await action({version:0,operation:'delete'})).code,400);
+  assert.equal((await action({version:2,operation:'status',status:'unsupported'})).code,400);
+  const result=await action({version:2,operation:'status',status:'completed'});
+  assert.equal(result.code,200);
+  const {task:completed}=result.body;
+  assert.deepEqual(completed,{
+   ...scheduled,status:'completed',version:3,updated_at:completed.updated_at
+  });
   assert.equal((await call('agenda',{query:mine})).body.items.length,1);
+  assert.equal((await action({version:2,operation:'delete'})).code,409);
+  const reopened=await action({version:3,operation:'status',status:'pending'});
+  assert.equal(reopened.body.task.status,'pending');
+  assert.equal((await call('agenda',{query:mine})).body.items.length,2);
+  assert.equal((await action({version:4,operation:'status',status:'in_progress'})).body.task.status,'in_progress');
+  assert.equal((await action({version:5,operation:'delete'})).code,200);
+  assert.equal((await action({version:5,operation:'delete'})).code,404);
+  assert.equal((await call('agenda',{query:range})).body.items[0].source,'request');
+  assert.equal((await db.quotes(ticket.reference))[0].number,'COT-0001');
   for(const role of ['anon','authenticated']){
    await pg.exec('set role '+role);
    await assert.rejects(pg.query('select * from public.portal_tasks'));

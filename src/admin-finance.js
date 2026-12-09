@@ -10,8 +10,8 @@ export function compensationStatus(payment){
  return payment.earned_on?'Pendiente de pago':'Por completar';
 }
 
-const amountField=(label,value='')=>`<label>${label}
- <input name="amount" type="number" min="0.01" max="9999999.99" step="0.01" inputmode="decimal" required value="${esc(value)}">
+export const amountField=(label,value='',{name='amount',required=true}={})=>`<label>${label}
+ <input name="${name}" type="number" min="0.01" max="9999999.99" step="0.01" inputmode="decimal" ${required?'required':''} value="${esc(value)}">
  </label>`;
 const amountValue=cents=>cents==null?'':(cents/100).toFixed(2);
 const cancelButton='<button type="button" class="portal-small-button" data-finance-close>Cancelar</button>';
@@ -22,7 +22,7 @@ function showDialog(dialog,markup){
  dialog.querySelector('[data-finance-close]').onclick=()=>dialog.close();
  dialog.oncancel=event=>{if(dialog.dataset.financeSaving)event.preventDefault();};
  if(!dialog.open)dialog.showModal();
- else dialog.querySelector('input,button')?.focus();
+ else dialog.querySelector('input:not([disabled]),select:not([disabled]),button:not([disabled])')?.focus();
 }
 
 async function saveDialog(dialog,operation,onSaved){
@@ -101,6 +101,59 @@ export function editTaskCompensation(dialog,{task,team,request,onSaved}){
  };
 }
 
+async function registerTeamPayment(dialog,request,onSaved){
+ showDialog(dialog,`<h3 id="finance-dialog-title">Registrar pago al equipo</h3>
+  <p data-payment-options-status role="status">Cargando tareas completadas…</p>${cancelButton}`);
+ const loading=dialog.querySelector('[data-payment-options-status]');
+ let options;
+ try{options=await request('finance-payment-options');}
+ catch(error){loading.textContent=error.message;return;}
+ if(!dialog.open||!loading.isConnected)return;
+
+ showDialog(dialog,`<form data-portal-form>
+  <h3 id="finance-dialog-title">Registrar pago al equipo</h3>
+  <label>Persona<select name="staffId" required>
+   <option value="">Selecciona a la persona</option>
+   ${options.people.map(person=>`<option value="${esc(person.id)}">${esc(person.name)} · ${esc(person.title)}</option>`).join('')}
+  </select></label>
+  <label>Tarea completada<select name="id" required disabled></select></label>
+  ${amountField('Importe del pago (USD)')}
+  <label>Fecha del pago<input name="date" type="date" required max="${panamaDate()}" value="${panamaDate()}"></label>
+  <p role="status"></p>
+  <div class="agenda-editor-actions">
+   <button type="submit" class="button light" disabled>Registrar pago</button>${cancelButton}
+  </div>
+ </form>`);
+ const form=dialog.querySelector('form'),{staffId,id,amount,date}=form.elements;
+ const submit=form.querySelector('[type="submit"]'),notice=form.querySelector('[role="status"]');
+ let tasks=[],selected;
+ id.onchange=()=>{
+  selected=tasks.find(task=>task.id===id.value);
+  amount.value=amountValue(selected?.amount_cents);
+  amount.readOnly=selected?.amount_cents!=null;
+  amount.disabled=!selected;
+  date.min=selected?.earned_on||'';
+  if(selected&&date.value<date.min)date.value=panamaDate();
+  submit.disabled=!selected;
+ };
+ staffId.onchange=()=>{
+  tasks=options.tasks.filter(task=>task.staff_id===staffId.value);
+  id.innerHTML='<option value="">Selecciona la tarea</option>'+tasks.map(task=>`<option value="${esc(task.id)}">${esc(task.title)} · ${dateLabel(task.earned_on)}</option>`).join('');
+  id.disabled=!tasks.length;
+  notice.textContent=staffId.value&&!tasks.length?'Esta persona no tiene tareas completadas pendientes de pago.':'';
+  id.onchange();
+ };
+ staffId.onchange();
+ let paymentDate='';
+ bindForm(dialog,data=>{
+  paymentDate=data.date;
+  return request('finance-payment-register',{},{
+   id:selected.id,version:selected.version,staffId:staffId.value,
+   amount:selected.amount_cents==null?data.amount:null,date:data.date
+  });
+ },()=>onSaved(paymentDate));
+}
+
 export function initAdminFinance(panel,{owner,request}){
  panel.classList.add('finance-panel');
  panel.innerHTML=`<div class="admin-page-heading"><div><h1>${owner?'Control financiero':'Mis ganancias'}</h1>
@@ -132,7 +185,8 @@ export function initAdminFinance(panel,{owner,request}){
      <button type="button" class="portal-small-button" data-entry="${esc(entry.id)}">Editar</button></div>
    </article>`).join(''):'<p class="portal-empty">Sin movimientos registrados para este mes.</p>'}</div>
   </section>`:''}
-  <section class="finance-section"><h2>${owner?'Pagos de tareas':'Detalle de tareas'}</h2>
+  <section class="finance-section"><div class="finance-section-heading"><h2>${owner?'Pagos de tareas':'Detalle de tareas'}</h2>
+   ${owner?'<button type="button" class="portal-small-button" data-team-payment>Registrar pago al equipo</button>':''}</div>
    ${owner?`<p class="form-note">Generado por el equipo en el mes · ${financeMoney(report.earned)}<br>
     Pendiente de pago del mes · ${financeMoney(report.pending)}</p>`:''}
    <div class="staff-list">${report.payments.length?report.payments.map(payment=>`<article class="staff-account">
@@ -142,6 +196,12 @@ export function initAdminFinance(panel,{owner,request}){
    </article>`).join(''):'<p class="portal-empty">Sin ganancias ni pagos de tareas para este mes.</p>'}</div>
   </section>`;
   content.querySelectorAll('[data-entry]').forEach(button=>button.onclick=()=>editEntry(report.entries.find(entry=>entry.id===button.dataset.entry)));
+  const teamPayment=content.querySelector('[data-team-payment]');
+  if(teamPayment)teamPayment.onclick=()=>registerTeamPayment(dialog,request,date=>{
+   month.value=date.slice(0,7);
+   return load('Pago registrado.');
+  });
+
   content.querySelectorAll('[data-payment]').forEach(button=>button.onclick=()=>editPayment(
    dialog,report.payments.find(payment=>payment.id===button.dataset.payment),request,()=>load('Pago actualizado.')
   ));

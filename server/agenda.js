@@ -1,4 +1,4 @@
-import {agendaCompensation} from './finance.js';
+import {agendaCompensation,amountCents,checkedFinance} from './finance.js';
 import {taskKinds,taskPriorities,taskStatuses} from '../src/agenda-data.js';
 import {displayReference,portalReferencePattern,storageReference} from '../src/portal-data.js';
 
@@ -49,7 +49,7 @@ export async function readAgenda(db,query,{includeStaff=false,financeToken,finan
  };
 }
 
-export async function saveAgendaTask(db,data){
+export async function saveAgendaTask(db,data,{financeToken}={}){
  const {id,version,kind,priority,status,due_date,due_time='',tags}=data;
  checkTaskVersion(id,version);
  if(typeof kind!=='string'||typeof priority!=='string'||!Object.hasOwn(taskKinds,kind)||!Object.hasOwn(taskPriorities,priority)||!validTaskStatus(status))fail('Revisa el tipo, prioridad y estado.');
@@ -65,12 +65,18 @@ export async function saveAgendaTask(db,data){
  const reference=shortText(data.link??'',0,60,'Revisa la referencia vinculada.').toUpperCase();
  const link=storageReference(reference);
  if(link&&!portalReferencePattern.test(link)&&!/^COT-\d{4,8}$/.test(link))fail('Usa una referencia de solicitud, ticket o propuesta válida.');
- const item=await db.saveTask(id,version,{
+ const task={
   title:shortText(data.title,2,120,'Escribe un título de 2 a 120 caracteres.'),
   assignee:shortText(data.assignee,2,100,'Indica un responsable.'),
   description:data.description.trim(),kind,priority,status,due_date,due_time:due_time||null,tags:[...labels.values()],link
- });
- return savedTask(item);
+ };
+ if(data.compensationAmount!==undefined&&data.compensationAmount!==''){
+  if(!financeToken)fail('Solo el jefe puede fijar el importe de una tarea.',403);
+  if(version!==0)fail('En una tarea existente, usa Importe y pago.');
+  if(typeof data.staffId!=='string'||!uuid.test(data.staffId))fail('Selecciona una cuenta activa como responsable.');
+  return savedTask(checkedFinance(await db.savePricedTask(financeToken,id,task,data.staffId,amountCents(data.compensationAmount))));
+ }
+ return savedTask(await db.saveTask(id,version,task));
 }
 
 export async function changeAgendaTask(db,data){

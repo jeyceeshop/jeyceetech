@@ -33,6 +33,13 @@ export function staffStore({request,rpc}) {
   }),
   setTaskPayment: (token,id,version,paid,date) => rpc('portal_set_task_payment',{p_token:token,p_id:id,p_version:version,p_paid:paid,p_date:date}),
   financeReport: (token,month) => rpc('portal_finance_report',{p_token:token,p_month:month}),
+  savePricedTask: (token,id,task,staff,amount) => rpc('portal_save_priced_task',{
+   p_token:token,p_id:id,p_task:task,p_staff:staff,p_amount:amount
+  }),
+  financePaymentOptions: token => rpc('portal_finance_payment_options',{p_token:token}),
+  registerTaskPayment: (token,id,version,staff,amount,date) => rpc('portal_register_task_payment',{
+   p_token:token,p_id:id,p_version:version,p_staff:staff,p_amount:amount,p_date:date
+  }),
   saveFinanceEntry: (token,id,version,entry) => rpc('portal_save_finance_entry',{p_token:token,p_id:id,p_version:version,p_entry:entry}),
   changeStaff: (token, action, changes) => rpc('portal_staff_change', {p_token: token, p_action: action, p_changes: changes}),
   asStaff(token) {

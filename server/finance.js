@@ -6,6 +6,7 @@ const messages={
  conflict:[409,'El registro cambió. Actualiza la vista e inténtalo de nuevo.'],
  invalid_assignee:[409,'Selecciona la cuenta activa del responsable de la tarea.'],
  paid_locked:[409,'Cambia el estado del pago a pendiente antes de corregir el importe.'],
+ missing_amount:[400,'Indica cuánto se pagó por la tarea.'],
  not_earned:[409,'Completa la tarea antes de registrar el pago.'],
  invalid_payment_date:[400,'La fecha de pago debe estar entre la fecha de finalización y hoy en Panamá.']
 };
@@ -18,7 +19,7 @@ function checkId(id,version,minimum=1){
  }
 }
 
-function amountCents(value){
+export function amountCents(value){
  if(typeof value!=='string'||!/^\d{1,7}(?:[.,]\d{1,2})?$/.test(value.trim())){
   fail('Escribe un importe válido en USD con hasta dos decimales.');
  }
@@ -33,7 +34,7 @@ function validDate(date){
  return Number.isFinite(parsed)&&!date.startsWith('0000')&&new Date(parsed).toISOString().slice(0,10)===date;
 }
 
-function checked(result){
+export function checkedFinance(result){
  if(!result)fail('No encontramos ese registro.',404);
  for(const [reason,[status,message]] of Object.entries(messages)){
   if(result[reason])fail(message,status);
@@ -43,7 +44,7 @@ function checked(result){
 
 export async function agendaCompensation(db,token,ids){
  try{
-  return checked(await db.taskCompensationForAgenda(token,ids));
+  return checkedFinance(await db.taskCompensationForAgenda(token,ids));
  }catch(error){
   if(error.portalCode==='PORTAL_DATABASE_SETUP_REQUIRED'||error.code==='42883')return null;
   throw error;
@@ -55,17 +56,25 @@ export async function readFinance(db,token,query){
  if(typeof month!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||month.startsWith('0000')){
   fail('Selecciona un mes válido.');
  }
- return checked(await db.financeReport(token,month+'-01'));
+ return checkedFinance(await db.financeReport(token,month+'-01'));
 }
 
 export async function changeFinance(db,token,action,data){
  const {id,version}=data;
+ if(action==='finance-payment-register'){
+  checkId(id,version);
+  if(typeof data.staffId!=='string'||!uuid.test(data.staffId))fail('Selecciona al integrante del equipo.');
+  if(!validDate(data.date))fail('Selecciona una fecha de pago válida.');
+  const amount=data.amount==null?null:amountCents(data.amount);
+  return checkedFinance(await db.registerTaskPayment(token,id,version,data.staffId,amount,data.date));
+ }
+
  if(action==='task-compensation'){
   checkId(id,version,0);
   checkId(id,data.taskVersion);
   const amount=data.amount===null?null:amountCents(data.amount);
   if(amount!==null&&(typeof data.staffId!=='string'||!uuid.test(data.staffId)))fail('Selecciona el responsable.');
-  return checked(await db.setTaskCompensation(token,id,data.taskVersion,version,amount===null?null:data.staffId,amount));
+  return checkedFinance(await db.setTaskCompensation(token,id,data.taskVersion,version,amount===null?null:data.staffId,amount));
  }
 
  if(action==='task-payment'){
@@ -73,17 +82,17 @@ export async function changeFinance(db,token,action,data){
   if(typeof data.paid!=='boolean')fail('Indica si el importe se pagó.');
   const date=data.paid?(data.date??panamaDate()):null;
   if(data.paid&&!validDate(date))fail('Selecciona una fecha de pago válida.');
-  return checked(await db.setTaskPayment(token,id,version,data.paid,date));
+  return checkedFinance(await db.setTaskPayment(token,id,version,data.paid,date));
  }
 
  const deleting=action==='finance-entry-delete';
  checkId(id,version,deleting?1:0);
- if(deleting)return checked(await db.saveFinanceEntry(token,id,version,null));
+ if(deleting)return checkedFinance(await db.saveFinanceEntry(token,id,version,null));
 
  const {date,kind}=data;
  if(!validDate(date))fail('Selecciona una fecha válida.');
  const title=typeof data.title==='string'?data.title.trim():'';
  if(title.length<2||title.length>140||/[\p{Cc}]/u.test(title))fail('Escribe un concepto de 2 a 140 caracteres.');
  if(!['income','expense'].includes(kind))fail('Selecciona ingreso u otro gasto.');
- return checked(await db.saveFinanceEntry(token,id,version,{date,kind,title,amount:amountCents(data.amount)}));
+ return checkedFinance(await db.saveFinanceEntry(token,id,version,{date,kind,title,amount:amountCents(data.amount)}));
 }

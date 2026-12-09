@@ -1,5 +1,5 @@
 import './admin-agenda.css';
-import {compensationStatus,editTaskCompensation,financeMoney} from './admin-finance.js';
+import {amountField,compensationStatus,editTaskCompensation,financeMoney} from './admin-finance.js';
 import {addAgendaDays,agendaRange,closedTask,taskKinds,taskPriorities,taskStatuses} from './agenda-data.js';
 import {panamaDate} from './proposals.js';
 import {esc} from './portal-ui.js';
@@ -12,14 +12,20 @@ const dateText=day=>dateFormat.format(new Date(day+'T00:00:00Z'));
 const normalized=value=>value.trim().toLocaleLowerCase('es-PA');
 const options=(labels,value)=>Object.entries(labels).map(([id,label])=>`<option value="${id}" ${id===value?'selected':''}>${label}</option>`).join('');
 
-function taskAssignee(names,current){
+function taskAssignee(names,current,team=[]){
  if(!names.length){
   return `<label>Responsable<input name="assignee" list="agenda-owners" required minlength="2" maxlength="100" value="${esc(current)}"></label>`;
  }
  const options=[...new Set([...names,current].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
  return `<label>Responsable<select name="assigneeChoice" required>
   <option value="">Selecciona un responsable</option>
-  ${options.map(name=>`<option value="name:${esc(name)}" ${name===current?'selected':''}>${esc(name)}</option>`).join('')}
+  ${options.map(name=>{
+   const members=team.filter(person=>normalized(person.name)===normalized(name));
+   if(members.length>1)return members.map(person=>`<option value="staff:${esc(person.id)}" data-assignee="${esc(name)}"
+    data-staff="${esc(person.id)}">${esc(name)} · ${esc(person.title)}</option>`).join('');
+   return `<option value="name:${esc(name)}" data-assignee="${esc(name)}" data-staff="${esc(members[0]?.id)}"
+    ${name===current?'selected':''}>${esc(name)}</option>`;
+  }).join('')}
   <option value="manual">Otro responsable…</option>
  </select></label>
  <label hidden>Nombre del responsable<input name="assignee" minlength="2" maxlength="100" disabled></label>`;
@@ -201,7 +207,8 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest,manageCo
   find('[data-agenda-editor]').innerHTML=`<form data-portal-form>
    <h3 id="agenda-editor-title">${task?'Editar tarea':'Nueva tarea'}</h3>
    <label>Título<input name="title" required minlength="2" maxlength="120" value="${esc(props.title)}"></label>
-   ${taskAssignee(assignees,props.assignee)}
+   ${taskAssignee(assignees,props.assignee,!task&&manageCompensation?compensationTeam??[]:[])}
+   ${!task&&manageCompensation?amountField('Importe a pagar (USD, opcional)','',{name:'compensationAmount',required:false}):''}
    <div class="form-row">
     <label>Fecha<input name="due_date" type="date" required value="${esc(props.due_date)}"></label>
     <label>Hora en Panamá (opcional)<input name="due_time" type="time" value="${esc(props.due_time?.slice(0,5))}"></label>
@@ -235,13 +242,23 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest,manageCo
    if(saving)return;
    const {assigneeChoice,...values}=Object.fromEntries(new FormData(form));
    const message=form.querySelector('[data-agenda-editor-notice]');
-   const assignee=assigneeChoice&&assigneeChoice!=='manual'?assigneeChoice.slice('name:'.length):values.assignee;
+   const selectedAssignee=choice?.selectedOptions[0];
+   const assignee=assigneeChoice&&assigneeChoice!=='manual'?selectedAssignee.dataset.assignee:values.assignee;
+   const staffId=selectedAssignee?.dataset.staff;
+   if(values.compensationAmount&&!compensationTeam){
+    message.textContent='Ejecuta database/portal-finances.sql en Supabase para guardar importes.';
+    return;
+   }
+   if(values.compensationAmount&&!staffId){
+    message.textContent='Selecciona una cuenta activa del equipo para guardar el importe.';
+    return;
+   }
    const tags=values.tags.split(',').map(label=>label.trim()).filter(Boolean);
    if(tags.length>8||tags.some(label=>label.length>24)){message.textContent='Agrega hasta ocho etiquetas de 24 caracteres.';return;}
    saving=save.disabled=cancel.disabled=true;
    message.textContent='Guardando…';
    try{
-    const {task:updated}=await request('task-save',{}, {...values,assignee,tags,id:props.id,version:props.version});
+    const {task:updated}=await request('task-save',{}, {...values,assignee,tags,staffId,id:props.id,version:props.version});
     if(mode!=='mine'){anchor=updated.due_date;selected=updated.due_date;}
     dialog.close();
     notice.textContent='Tarea guardada.';

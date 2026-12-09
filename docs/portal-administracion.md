@@ -154,7 +154,7 @@ Al crear o editar una tarea puedes elegir a cualquier integrante con cuenta acti
 
 En Supabase → SQL Editor, ejecuta completo [database/portal-finances.sql](../database/portal-finances.sql) después de instalar la agenda y las cuentas individuales.
 
-- En **Agenda y tareas**, el jefe abre **Importe y pago** en una tarea asignada a una cuenta activa. El importe se genera al completar la tarea. El jefe puede registrar la fecha de pago desde la tarea o desde **Control financiero**.
+- En **Agenda y tareas → Nueva tarea**, el jefe puede asignar la tarea a una cuenta activa y guardar el importe junto con ella. En una tarea existente usa **Importe y pago**. El importe se genera al completar la tarea. En **Control financiero → Registrar pago al equipo**, el jefe selecciona a la persona, una tarea completada y la fecha del pago. Si la tarea aún no tiene importe, puede definirlo al registrarla.
 - **Mis ganancias** muestra los importes propios. **Generado** agrupa por fecha de finalización en Panamá, **Pagado** por fecha de pago y **Pendiente por cobrar** por las tareas del mes que aún están pendientes de pago.
 - En **Control financiero**, el jefe registra ingresos por trabajos y otros gastos. **Saldo registrado** resta los otros gastos y los pagos al equipo del mes a los ingresos registrados. Los pagos de tareas ya se descuentan en ese cálculo.
 - El historial de ganancias generadas permanece disponible después de eliminar la tarea. Para tareas completadas antes de instalar esta función, se toma como fecha de finalización la última actualización que registra la agenda. Para reasignar una tarea con importe, primero corrige su importe desde la cuenta del jefe.

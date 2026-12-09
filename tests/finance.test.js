@@ -110,6 +110,41 @@ test('task earnings follow completion and payment dates, survive deletion, and a
   assert.equal(finances.entries.length,2);
   assert.equal((await post('finance-entry-delete',{id:expense.data.id,version:expense.data.version},owner)).code,200);
   assert.equal((await report(owner)).data.expenses,0);
+
+  const priced={...task,id:randomUUID(),title:'Nueva tarea con importe',compensationAmount:'47.25',staffId:angeline.id};
+  assert.equal((await post('task-save',priced,angeline.cookie)).code,403);
+  assert.equal((await post('task-save',{...priced,staffId:other.id},owner)).code,409);
+  assert.equal((await agenda(owner)).data.items.length,0);
+  const pricedResult=await post('task-save',priced,owner);
+  assert.equal(pricedResult.code,200,JSON.stringify(pricedResult.data));
+  assert.equal((await post('task-save',priced,owner)).code,200);
+  assert.equal((await agenda(angeline.cookie)).data.items[0].compensation.amount_cents,4725);
+  assert.equal((await post('task-action',{id:priced.id,version:1,operation:'status',status:'completed'},owner)).code,200);
+
+  const unpriced={...task,id:randomUUID(),title:'Tarea completada sin importe',status:'completed'};
+  assert.equal((await post('task-save',unpriced,owner)).code,200);
+  assert.equal((await call('finance-payment-options',{cookie:angeline.cookie})).code,403);
+  const options=(await call('finance-payment-options',{cookie:owner})).data;
+  assert.ok(options.people.some(person=>person.id===angeline.id));
+  const payable=options.tasks.find(option=>option.title===unpriced.title);
+  const pricedOption=options.tasks.find(option=>option.title===priced.title);
+  assert.equal(payable.staff_id,angeline.id);
+  assert.equal(payable.amount_cents,null);
+  assert.equal(pricedOption.amount_cents,4725);
+  const register={id:payable.id,version:payable.version,staffId:angeline.id,amount:'26.00',date:today};
+  assert.equal((await post('finance-payment-register',register,other.cookie)).code,403);
+  assert.equal((await post('finance-payment-register',{...register,staffId:other.id},owner)).code,409);
+  assert.equal((await post('finance-payment-register',{...register,date:priorDate},owner)).code,400);
+  const retry=(await call('finance-payment-options',{cookie:owner})).data.tasks.find(option=>option.id===payable.id);
+  assert.equal(retry.amount_cents,null);
+  assert.equal(retry.version,payable.version);
+  assert.equal((await post('finance-payment-register',register,owner)).code,200);
+  assert.equal((await post('finance-payment-register',{id:pricedOption.id,version:pricedOption.version,staffId:angeline.id,date:today},owner)).code,200);
+  const paid=(await report(angeline.cookie)).data;
+  assert.equal(paid.paid,9550+4725+2600);
+  assert.equal(paid.earned,4725+2600);
+  assert.deepEqual((await call('finance-payment-options',{cookie:owner})).data.tasks,[]);
+
   await pg.exec('set role anon');
   await assert.rejects(pg.query('select * from public.portal_task_compensation'),/permission denied/);
   await assert.rejects(pg.query("select public.portal_finance_report(null,'2026-12-01')"),/permission denied/);

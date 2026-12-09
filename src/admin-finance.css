@@ -28,6 +28,16 @@
 
 .finance-section { margin-top: 26px; }
 .finance-section h2 { margin-bottom: 8px; }
+
+.finance-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.finance-section-heading h2 { margin: 0; }
 .finance-section .staff-account-actions strong { margin-inline-end: 6px; }
 .agenda-compensation { margin: 9px 0 0; color: var(--peach); }
 .agenda-compensation span { color: #cbb7a7; }

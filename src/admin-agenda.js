@@ -1,4 +1,5 @@
 import './admin-agenda.css';
+import {compensationStatus,editTaskCompensation,financeMoney} from './admin-finance.js';
 import {addAgendaDays,agendaRange,closedTask,taskKinds,taskPriorities,taskStatuses} from './agenda-data.js';
 import {panamaDate} from './proposals.js';
 import {esc} from './portal-ui.js';
@@ -36,7 +37,7 @@ function taskButtons(item){
  return progress+edit+button('delete','Eliminar','agenda-delete');
 }
 
-function agendaItem(item,today,showReference){
+function agendaItem(item,today,showReference,manageCompensation){
  const task=item.source==='task';
  const reference=item.quote_number||item.entry_reference;
  const kind=task?taskKinds[item.kind]:item.kind==='ticket'?'Ticket':'Solicitud';
@@ -50,9 +51,12 @@ function agendaItem(item,today,showReference){
    ${late?'<p class="agenda-late">Vencida</p>':''}
    ${item.tags.length?`<ul class="agenda-tags" aria-label="Etiquetas">${item.tags.map(tag=>`<li>${esc(tag)}</li>`).join('')}</ul>`:''}
    ${item.description?`<p class="agenda-description">${esc(item.description)}</p>`:''}
+   ${item.compensation?`<p class="agenda-compensation"><strong>${financeMoney(item.compensation.amount_cents)}</strong>
+    <span>· ${compensationStatus(item.compensation)}</span></p>`:''}
   </div>
   <div class="agenda-item-actions">
    ${task?taskButtons(item):''}
+   ${task&&manageCompensation?`<button type="button" class="portal-small-button" data-task="${esc(item.id)}" data-compensation>Importe y pago</button>`:''}
    ${item.entry_reference&&showReference?`<button class="portal-small-button" type="button" data-agenda-reference="${esc(item.entry_reference)}">Ver ${item.kind==='ticket'?'ticket':'solicitud'}</button>`:''}
   </div>
  </article>`;
@@ -71,9 +75,9 @@ function agendaDays(range,totals,today,selected,mode){
  return html;
 }
 
-export function initAdminAgenda(panel,{request,getStaffName,openRequest}){
+export function initAdminAgenda(panel,{request,getStaffName,openRequest,manageCompensation=false}){
  const today=panamaDate();
- let mode='week',anchor=today,selected='',items=[],assignees=[],revision=0,saving=false;
+ let mode='week',anchor=today,selected='',items=[],assignees=[],compensationTeam=null,revision=0,saving=false;
  const changingTasks=new Set();
  panel.innerHTML=`<div class="agenda-head">
   <div><h1>Agenda y tareas</h1><p>Organiza entregas, reuniones y seguimientos del equipo. Horario de Panamá.</p></div>
@@ -103,7 +107,8 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest}){
   <p class="form-note" role="status" data-agenda-notice></p>
   <div data-agenda-items></div>
  </section>
- <dialog class="agenda-dialog" aria-labelledby="agenda-editor-title"><div data-agenda-editor></div></dialog>`;
+ <dialog class="agenda-dialog" aria-labelledby="agenda-editor-title"><div data-agenda-editor></div></dialog>
+ <dialog class="agenda-dialog" aria-labelledby="agenda-compensation-title" data-agenda-compensation-dialog></dialog>`;
 
  const find=selector=>panel.querySelector(selector);
  const owner=find('[data-agenda-owner]'),status=find('[data-agenda-status]'),tag=find('[data-agenda-tag]');
@@ -147,10 +152,14 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest}){
    groups.get(key).push(item);
   }
   const order=mine?['Hoy','Próximas','Vencidas']:[...groups.keys()];
-  list.innerHTML=order.filter(key=>groups.has(key)).map(key=>`<section class="agenda-day-list">
-   <h4>${mine?key:dateText(key)}</h4>
-   <div>${groups.get(key).map(item=>mine?`<div class="agenda-dated-item"><p class="agenda-meta">${dateText(item.due_date)}</p>${agendaItem(item,today,Boolean(openRequest))}</div>`:agendaItem(item,today,Boolean(openRequest))).join('')}</div>
-  </section>`).join('');
+  const showCompensationActions=manageCompensation&&compensationTeam!==null;
+  list.innerHTML=order.filter(key=>groups.has(key)).map(key=>{
+   const cards=groups.get(key).map(item=>{
+    const card=agendaItem(item,today,Boolean(openRequest),showCompensationActions);
+    return mine?`<div class="agenda-dated-item"><p class="agenda-meta">${dateText(item.due_date)}</p>${card}</div>`:card;
+   }).join('');
+   return `<section class="agenda-day-list"><h4>${mine?key:dateText(key)}</h4><div>${cards}</div></section>`;
+  }).join('');
  }
 
  function refreshFilters(){
@@ -170,12 +179,13 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest}){
   items=[];
   paint();
   try{
-   const data=mode==='mine'&&!assignee?{items:[],assignees}:await request('agenda',{
+   const data=mode==='mine'&&!assignee?{items:[],assignees,compensationTeam}:await request('agenda',{
     ...range,...(mode==='mine'?{assignee,overdue:'true'}:{})
    });
    if(current!==revision)return;
    items=data.items;
    assignees=data.assignees||[];
+   compensationTeam=data.compensationTeam??null;
    refreshFilters();
    paint();
    if(!keepNotice)notice.textContent='';
@@ -309,7 +319,12 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest}){
   if(button.dataset.task){
    const task=items.find(item=>item.id===button.dataset.task);
    if(!task||changingTasks.has(task.id))return;
-   if(button.dataset.taskAction)changeTask(task,button.dataset.taskAction,button);
+   if(button.hasAttribute('data-compensation')){
+    editTaskCompensation(find('[data-agenda-compensation-dialog]'),{task,team:compensationTeam,request,onSaved:()=>{
+     notice.textContent='Importe o pago guardado.';
+     return load({keepNotice:true});
+    }});
+   }else if(button.dataset.taskAction)changeTask(task,button.dataset.taskAction,button);
    else edit(task);
   }
   if(button.dataset.agendaReference)openRequest(button.dataset.agendaReference);

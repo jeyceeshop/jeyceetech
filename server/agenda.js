@@ -1,3 +1,4 @@
+import {agendaCompensation} from './finance.js';
 import {taskKinds,taskPriorities,taskStatuses} from '../src/agenda-data.js';
 import {displayReference,portalReferencePattern,storageReference} from '../src/portal-data.js';
 
@@ -28,7 +29,7 @@ function savedTask(item){
  return {task:safeItem(item)};
 }
 
-export async function readAgenda(db,query,{includeStaff=false}={}){
+export async function readAgenda(db,query,{includeStaff=false,financeToken,financeOwner=false}={}){
  const {from,to}=query;
  if(!validDate(from)||!validDate(to)||to<from||(Date.parse(to)-Date.parse(from))/86400000>40)fail('Selecciona un periodo de hasta 41 días.');
  const assignee=shortText(query.assignee??'',0,100,'Revisa el nombre del responsable.');
@@ -37,7 +38,15 @@ export async function readAgenda(db,query,{includeStaff=false}={}){
   db.agenda({from,to,assignee,includeOverdue}),
   includeStaff?db.staffDirectory():[]
  ]);
- return {items:items.map(safeItem),assignees:staff.filter(account=>account.active).map(account=>account.name)};
+ const team=staff.filter(account=>account.active);
+ const taskIds=items.filter(item=>item.source==='task').map(task=>task.id);
+ const compensation=financeToken&&db.taskCompensationForAgenda?await agendaCompensation(db,financeToken,taskIds):null;
+ const byTask=new Map((compensation||[]).map(item=>[item.task_id,item]));
+ return {
+  items:items.map(item=>({...safeItem(item),...(byTask.has(item.id)?{compensation:byTask.get(item.id)}:{})})),
+  assignees:team.map(account=>account.name),
+  ...(compensation&&financeOwner?{compensationTeam:team.map(({id,name,title})=>({id,name,title}))}:{})
+ };
 }
 
 export async function saveAgendaTask(db,data){

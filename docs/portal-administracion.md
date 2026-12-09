@@ -148,3 +148,13 @@ Instala o actualiza la agenda ejecutando [portal-agenda.sql](../database/portal-
 En Administración **Agenda y tareas** muestra la semana, el mes o **Mi trabajo**. Los pedidos y tickets con fecha objetivo aparecen automáticamente y se siguen editando desde el detalle de la solicitud. Las tareas internas admiten responsable, fecha, hora de Panamá, etiquetas, tipo, prioridad, estado y referencias vinculadas. Sus datos no aparecen en el seguimiento público. Desde cada tarea puedes ponerla en curso, completarla, reabrirla o eliminarla con confirmación.
 
 Al crear o editar una tarea puedes elegir a cualquier integrante con cuenta activa en Equipo. **Mi trabajo** muestra las tareas del perfil actual o del responsable elegido. En la demostración los cambios se conservan hasta recargar.
+
+
+### Ganancias de tareas y control financiero
+
+En Supabase → SQL Editor, ejecuta completo [database/portal-finances.sql](../database/portal-finances.sql) después de instalar la agenda y las cuentas individuales.
+
+- En **Agenda y tareas**, el jefe abre **Importe y pago** en una tarea asignada a una cuenta activa. El importe se genera al completar la tarea. El jefe puede registrar la fecha de pago desde la tarea o desde **Control financiero**.
+- **Mis ganancias** muestra los importes propios. **Generado** agrupa por fecha de finalización en Panamá, **Pagado** por fecha de pago y **Pendiente por cobrar** por las tareas del mes que aún están pendientes de pago.
+- En **Control financiero**, el jefe registra ingresos por trabajos y otros gastos. **Saldo registrado** resta los otros gastos y los pagos al equipo del mes a los ingresos registrados. Los pagos de tareas ya se descuentan en ese cálculo.
+- El historial de ganancias generadas permanece disponible después de eliminar la tarea. Para tareas completadas antes de instalar esta función, se toma como fecha de finalización la última actualización que registra la agenda. Para reasignar una tarea con importe, primero corrige su importe desde la cuenta del jefe.

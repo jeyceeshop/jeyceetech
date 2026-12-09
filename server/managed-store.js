@@ -27,6 +27,13 @@ export function staffStore({request,rpc}) {
   createOwner: owner => rpc('portal_staff_bootstrap', {p_owner: owner}),
   staffDirectory: () => rpc('portal_staff_directory', {}),
   staffHistory: page => rpc('portal_staff_history', {p_page: page}),
+  taskCompensationForAgenda: (token,ids) => rpc('portal_task_compensation_for_agenda',{p_token:token,p_tasks:ids}),
+  setTaskCompensation: (token,id,taskVersion,version,staff,amount) => rpc('portal_set_task_compensation',{
+   p_token:token,p_task:id,p_task_version:taskVersion,p_version:version,p_staff:staff,p_amount:amount
+  }),
+  setTaskPayment: (token,id,version,paid,date) => rpc('portal_set_task_payment',{p_token:token,p_id:id,p_version:version,p_paid:paid,p_date:date}),
+  financeReport: (token,month) => rpc('portal_finance_report',{p_token:token,p_month:month}),
+  saveFinanceEntry: (token,id,version,entry) => rpc('portal_save_finance_entry',{p_token:token,p_id:id,p_version:version,p_entry:entry}),
   changeStaff: (token, action, changes) => rpc('portal_staff_change', {p_token: token, p_action: action, p_changes: changes}),
   asStaff(token) {
    async function operation(name, data) {

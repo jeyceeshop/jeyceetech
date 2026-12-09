@@ -1,5 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {readAgenda,saveAgendaTask,changeAgendaTask} from './agenda.js';
+import {changeFinance,readFinance} from './finance.js';
 import {publishedContent} from './content.js';
 import {contentPatch,resolveContent} from '../src/content-schema.js';
 import {administerQuote} from './proposals.js';
@@ -9,6 +10,8 @@ import {activateOwner,changeStaff,sessionHash,staffLogin} from './staff-accounts
 import {canAccess} from '../src/staff-permissions.js';
 import {notifyPortal} from './portal-email.js';
 import {serviceStatuses,portalReferencePattern,storageReference} from '../src/portal-data.js';
+const financeActions=['finance','finance-entry-save','finance-entry-delete','task-compensation','task-payment'];
+const financeSetupMessage='Ejecuta database/portal-finances.sql en Supabase para habilitar las ganancias y el control financiero.';
 const archiveActions = ['archive','restore'];
 const archiveSetupMessage = 'Ejecuta database/portal-request-archive.sql en Supabase para habilitar el archivo de solicitudes.';
 const teamActions = ['staff-create','staff-save','staff-toggle','staff-pin'];
@@ -96,6 +99,16 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
    return send(405,{error:'Acción o método no permitido.'});
   }
 
+  if(financeActions.includes(action)){
+   if(!profile)return send(403,{error:'Las ganancias requieren una cuenta individual del equipo.'});
+   if(action==='finance'&&req.method==='GET')return send(200,await readFinance(base,hash,req.query));
+   if(action!=='finance'&&req.method==='POST'){
+    if(!profile.owner)return send(403,{error:'Solo el jefe puede registrar importes, pagos y movimientos.'});
+    return send(200,await changeFinance(base,hash,action,readJson(req)));
+   }
+   return send(405,{error:'Acción o método no permitido.'});
+  }
+
   const permission=requiredPermission(action);
   if(permission&&!canAccess(profile,permission))return send(403,{error:'Tu cuenta no tiene acceso a esta opción.'});
   const db=profile?{...base,...base.asStaff(hash)}:base;
@@ -109,7 +122,7 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
    const list=await db.list({kind,status,search,page,archived,archiveAvailable});
    return send(200,{...list,entries:list.entries.map(adminEntry),stats,page,archiveAvailable});
   }
-  if(action==='agenda'&&req.method==='GET')return send(200,await readAgenda(db,req.query,{includeStaff:installed}));
+  if(action==='agenda'&&req.method==='GET')return send(200,await readAgenda(db,req.query,{includeStaff:installed,financeToken:profile?hash:null,financeOwner:profile?.owner}));
   if(action==='task-save'&&req.method==='POST')return send(200,await saveAgendaTask(db,readJson(req)));
   if(action==='task-action'&&req.method==='POST')return send(200,await changeAgendaTask(db,readJson(req)));
   if(action==='content'&&req.method==='GET')return send(200,await publishedContent({env,store:db}));
@@ -155,11 +168,19 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
   return send(200,{entry:adminEntry(entry),notification});
  }catch(error){
   if(error.portalCode==='PORTAL_DATABASE_SETUP_REQUIRED'){
+   if(financeActions.includes(action))error.portalMessage=financeSetupMessage;
    if(action==='staff-setup-finish'&&error.storageOperation?.startsWith('portal_staff_'))error.portalMessage=pinSetupMessage;
    if(['agenda','task-save','task-action'].includes(action))error.portalMessage='Habilita la agenda ejecutando database/portal-agenda.sql en Supabase → SQL Editor.';
    if(action.startsWith('quote')||action.startsWith('content'))error.portalMessage=action==='quote-confirm-payment'
     ?'Habilita la confirmación de pagos ejecutando database/portal-payment-confirmation.sql en Supabase → SQL Editor.'
     :'Activa las nuevas funciones ejecutando el archivo completo database/admin-proposals-content.sql en Supabase → SQL Editor.';
+  }
+  if(['task-save','task-action'].includes(action)){
+   const taskWarnings={
+    task_compensation_assignee_locked:'El jefe debe quitar el importe de la tarea antes de reasignarla.',
+    task_compensation_paid_locked:'El jefe debe cambiar el pago a pendiente antes de reabrir la tarea.'
+   };
+   if(Object.hasOwn(taskWarnings,error.storageReason))return send(409,{error:taskWarnings[error.storageReason]});
   }
   if(action==='task-action'&&error.storageCode==='23502')error.portalMessage='Ejecuta la versión actual de database/portal-agenda.sql en Supabase para activar las acciones de tareas.';
   if(error.retryAfter)res.setHeader('Retry-After',String(error.retryAfter));

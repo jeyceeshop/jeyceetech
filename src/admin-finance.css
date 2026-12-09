@@ -1,0 +1,39 @@
+.finance-toolbar {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-block: 20px;
+}
+
+.finance-toolbar label {
+  display: grid;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.finance-toolbar input { min-width: 0; }
+
+.admin-view .finance-panel .finance-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr));
+}
+
+.finance-panel .finance-metrics article { container-type: inline-size; }
+
+.admin-view .finance-panel .finance-metrics article strong {
+  font-size: clamp(17px, 13cqi, 32px);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.finance-section { margin-top: 26px; }
+.finance-section h2 { margin-bottom: 8px; }
+.finance-section .staff-account-actions strong { margin-inline-end: 6px; }
+.agenda-compensation { margin: 9px 0 0; color: var(--peach); }
+.agenda-compensation span { color: #cbb7a7; }
+
+@media (max-width: 980px) {
+  .admin-shell .admin-rail-nav:has(#tab-finance) {
+    grid-template-columns: repeat(auto-fit, minmax(min(110px, 100%), 1fr));
+  }
+}

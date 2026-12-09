@@ -35,6 +35,9 @@ export function makePortalStore(env=process.env,fetcher=fetch){
    try{
     const detail=await response.json();
     if(typeof detail?.code==='string'&&/^[A-Z0-9]{5,10}$/.test(detail.code))error.storageCode=detail.code;
+    if(detail?.code==='P0001'&&['task_compensation_assignee_locked','task_compensation_paid_locked'].includes(detail.message)){
+     error.storageReason=detail.message;
+    }
     if(operation==='portal_staff_bootstrap'&&detail?.code==='21000'){
      const phase=/^staff-activation:(clave|cuenta|sesion|actividad|perfil)$/.exec(detail.details);
      if(phase)error.storagePhase=phase[1].toUpperCase();

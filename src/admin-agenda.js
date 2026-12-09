@@ -1,4 +1,5 @@
 import './admin-agenda.css';
+import {initAgendaFiles,taskFilesField} from './admin-agenda-files.js';
 import {amountField,compensationStatus,editTaskCompensation,financeMoney} from './admin-finance.js';
 import {addAgendaDays,agendaRange,closedTask,taskKinds,taskPriorities,taskStatuses} from './agenda-data.js';
 import {panamaDate} from './proposals.js';
@@ -31,11 +32,11 @@ function taskAssignee(names,current,team=[]){
  <label hidden>Nombre del responsable<input name="assignee" minlength="2" maxlength="100" disabled></label>`;
 }
 
-function taskButtons(item){
+function taskButtons(item,attachments){
  const id=esc(item.id),title=esc(item.title);
  const button=(action,label,style='')=>`<button class="portal-small-button ${style}" type="button"
   data-task="${id}" data-task-action="${action}" aria-label="${label} ${title}">${label}</button>`;
- const edit=button('','Editar');
+ const edit=button('','Editar')+(attachments?button('files','Archivos'):'');
  if(!item.quick_actions)return edit;
  const progress=closedTask(item.status)?button('pending','Reabrir'):`
   ${button('completed','Completar','agenda-complete')}
@@ -43,7 +44,7 @@ function taskButtons(item){
  return progress+edit+button('delete','Eliminar','agenda-delete');
 }
 
-function agendaItem(item,today,showReference,manageCompensation){
+function agendaItem(item,today,showReference,manageCompensation,attachments){
  const task=item.source==='task';
  const reference=item.quote_number||item.entry_reference;
  const kind=task?taskKinds[item.kind]:item.kind==='ticket'?'Ticket':'Solicitud';
@@ -61,7 +62,7 @@ function agendaItem(item,today,showReference,manageCompensation){
     <span>· ${compensationStatus(item.compensation)}</span></p>`:''}
   </div>
   <div class="agenda-item-actions">
-   ${task?taskButtons(item):''}
+   ${task?taskButtons(item,attachments):''}
    ${task&&manageCompensation?`<button type="button" class="portal-small-button" data-task="${esc(item.id)}" data-compensation>Importe y pago</button>`:''}
    ${item.entry_reference&&showReference?`<button class="portal-small-button" type="button" data-agenda-reference="${esc(item.entry_reference)}">Ver ${item.kind==='ticket'?'ticket':'solicitud'}</button>`:''}
   </div>
@@ -81,7 +82,7 @@ function agendaDays(range,totals,today,selected,mode){
  return html;
 }
 
-export function initAdminAgenda(panel,{request,getStaffName,openRequest,manageCompensation=false}){
+export function initAdminAgenda(panel,{request,getStaffName,openRequest,manageCompensation=false,attachments=true}){
  const today=panamaDate();
  let mode='week',anchor=today,selected='',items=[],assignees=[],compensationTeam=null,revision=0,saving=false;
  const changingTasks=new Set();
@@ -161,7 +162,7 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest,manageCo
   const showCompensationActions=manageCompensation&&compensationTeam!==null;
   list.innerHTML=order.filter(key=>groups.has(key)).map(key=>{
    const cards=groups.get(key).map(item=>{
-    const card=agendaItem(item,today,Boolean(openRequest),showCompensationActions);
+    const card=agendaItem(item,today,Boolean(openRequest),showCompensationActions,attachments);
     return mine?`<div class="agenda-dated-item"><p class="agenda-meta">${dateText(item.due_date)}</p>${card}</div>`:card;
    }).join('');
    return `<section class="agenda-day-list"><h4>${mine?key:dateText(key)}</h4><div>${cards}</div></section>`;
@@ -202,8 +203,9 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest,manageCo
   }
  }
 
- function edit(task){
+ function edit(task,focusFiles=false){
   const props=task||{id:crypto.randomUUID(),version:0,title:'',description:'',assignee:owner.value.trim()||getStaffName().trim(),kind:'task',priority:'normal',status:'pending',due_date:selected||(mode==='mine'?today:anchor),due_time:'',tags:[]};
+  let version=props.version,lastSaved,finished=false;
   find('[data-agenda-editor]').innerHTML=`<form data-portal-form>
    <h3 id="agenda-editor-title">${task?'Editar tarea':'Nueva tarea'}</h3>
    <label>Título<input name="title" required minlength="2" maxlength="120" value="${esc(props.title)}"></label>
@@ -221,6 +223,7 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest,manageCo
    <label>Etiquetas separadas por coma<input name="tags" maxlength="210" placeholder="Comercial, Diseño, Desarrollo…" value="${esc(props.tags.join(', '))}"></label>
    <label>Referencia vinculada (opcional)<input name="link" maxlength="60" placeholder="JC-0001 o COT-0001" value="${esc(props.quote_number||props.entry_reference)}"></label>
    <label>Descripción<textarea name="description" rows="3" maxlength="2000">${esc(props.description)}</textarea></label>
+   ${attachments?taskFilesField:''}
    <p role="status" data-agenda-editor-notice></p>
    <div class="agenda-editor-actions">
     <button type="submit" class="button light">Guardar tarea</button>
@@ -228,6 +231,7 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest,manageCo
    </div>
   </form>`;
   const form=dialog.querySelector('form'),save=form.querySelector('[type="submit"]'),cancel=form.querySelector('[data-agenda-dismiss]');
+  const files=attachments?initAgendaFiles(form.querySelector('.agenda-files'),{taskId:props.id,existing:Boolean(task),request}):null;
   const choice=form.elements.assigneeChoice,manual=form.elements.assignee;
   if(choice)choice.onchange=()=>{
    const custom=choice.value==='manual';
@@ -237,6 +241,9 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest,manageCo
    if(custom)manual.focus();
   };
   cancel.onclick=()=>dialog.close();
+  dialog.onclose=()=>{
+   if(lastSaved&&!finished){notice.textContent='Tarea guardada.';load({keepNotice:true});}
+  };
   form.onsubmit=async event=>{
    event.preventDefault();
    if(saving)return;
@@ -245,30 +252,48 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest,manageCo
    const selectedAssignee=choice?.selectedOptions[0];
    const assignee=assigneeChoice&&assigneeChoice!=='manual'?selectedAssignee.dataset.assignee:values.assignee;
    const staffId=selectedAssignee?.dataset.staff;
-   if(values.compensationAmount&&!compensationTeam){
+   if(version===0&&values.compensationAmount&&!compensationTeam){
     message.textContent='Ejecuta database/portal-finances.sql en Supabase para guardar importes.';
     return;
    }
-   if(values.compensationAmount&&!staffId){
+   if(version===0&&values.compensationAmount&&!staffId){
     message.textContent='Selecciona una cuenta activa del equipo para guardar el importe.';
     return;
    }
    const tags=values.tags.split(',').map(label=>label.trim()).filter(Boolean);
    if(tags.length>8||tags.some(label=>label.length>24)){message.textContent='Agrega hasta ocho etiquetas de 24 caracteres.';return;}
+   const payload={...values,assignee,tags,staffId,id:props.id};
+   const signature=JSON.stringify({...payload,compensationAmount:undefined});
+   const controls=[...form.querySelectorAll('input,select,textarea')].filter(field=>!field.disabled);
+   const count=files?.queued()||0;
    saving=save.disabled=cancel.disabled=true;
+   controls.forEach(field=>field.disabled=true);
+   files?.lock(true);
    message.textContent='Guardando…';
    try{
-    const {task:updated}=await request('task-save',{}, {...values,assignee,tags,staffId,id:props.id,version:props.version});
-    if(mode!=='mine'){anchor=updated.due_date;selected=updated.due_date;}
+    if(lastSaved!==signature){
+     const {task:updated}=await request('task-save',{}, {...payload,version,compensationAmount:version===0?values.compensationAmount:undefined});
+     version=updated.version;
+     lastSaved=signature;
+     const amount=form.elements.compensationAmount;
+     if(amount)amount.parentElement.hidden=true;
+     if(mode!=='mine'){anchor=updated.due_date;selected=updated.due_date;}
+    }
+    if(count){message.textContent='Tarea guardada. Subiendo archivos…';await files.save();}
+    finished=true;
     dialog.close();
-    notice.textContent='Tarea guardada.';
+    notice.textContent=count===1?'Tarea guardada con su archivo adjunto.':count?'Tarea guardada con sus archivos adjuntos.':'Tarea guardada.';
     await load({keepNotice:true});
     find('[data-agenda-add]').focus();
-   }catch(error){message.textContent=error.message;}
-   finally{saving=save.disabled=cancel.disabled=false;}
+   }catch(error){message.textContent=lastSaved===signature?'Tarea guardada. Pulsa «Guardar tarea» para reintentar los archivos pendientes.':error.message;}
+   finally{
+    controls.forEach(field=>field.disabled=false);
+    files?.lock(false);
+    saving=save.disabled=cancel.disabled=false;
+   }
   };
   dialog.showModal();
-  form.elements.title.focus();
+  if(focusFiles&&files)files.focus();else form.elements.title.focus();
  }
 
  async function changeTask(task,action,button){
@@ -279,10 +304,10 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest,manageCo
   button.disabled=true;
   notice.textContent=deleting?'Eliminando tarea…':'Actualizando tarea…';
   try{
-   await request('task-action',{},{
+   const result=await request('task-action',{},{
     id:task.id,version:task.version,operation:deleting?'delete':'status',status:deleting?undefined:action
    });
-   notice.textContent={
+   notice.textContent=result.warning||{
     delete:'Tarea eliminada.',
     pending:'Tarea reabierta.',
     in_progress:'Tarea en curso.',
@@ -341,7 +366,8 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest,manageCo
      notice.textContent='Importe o pago guardado.';
      return load({keepNotice:true});
     }});
-   }else if(button.dataset.taskAction)changeTask(task,button.dataset.taskAction,button);
+   }else if(button.dataset.taskAction==='files')edit(task,true);
+   else if(button.dataset.taskAction)changeTask(task,button.dataset.taskAction,button);
    else edit(task);
   }
   if(button.dataset.agendaReference)openRequest(button.dataset.agendaReference);

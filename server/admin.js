@@ -9,6 +9,7 @@ import {makePortalStore,portalConfigurationIssues,requestIp,adminEntry,trackingL
 import {activateOwner,changeStaff,sessionHash,staffLogin} from './staff-accounts.js';
 import {canAccess} from '../src/staff-permissions.js';
 import {notifyPortal} from './portal-email.js';
+import {administerTaskFiles,removeDeletedTaskFiles,taskFileActions,taskFileSetup} from './task-attachments.js';
 import {serviceStatuses,portalReferencePattern,storageReference} from '../src/portal-data.js';
 const financeActions=['finance','finance-entry-save','finance-entry-delete','task-compensation','task-payment','finance-payment-options','finance-payment-register'];
 const financeSetupMessage='Ejecuta database/portal-finances.sql en Supabase para habilitar las ganancias y el control financiero.';
@@ -19,7 +20,7 @@ const pinSetupMessage = 'Ejecuta la versión actual de database/portal-staff-acc
 
 function requiredPermission(action) {
  if (['list','detail','update','reply','note',...archiveActions].includes(action)) return 'requests';
- if (['agenda','task-save','task-action'].includes(action)) return 'agenda';
+ if (['agenda','task-save','task-action',...taskFileActions].includes(action)) return 'agenda';
  if (['content','content-save'].includes(action)) return 'content';
  if (action === 'quote-confirm-payment') return 'payments';
  if (action.startsWith('quote')) return 'proposals';
@@ -128,7 +129,15 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
   }
   if(action==='agenda'&&req.method==='GET')return send(200,await readAgenda(db,req.query,{includeStaff:installed,financeToken:profile?hash:null,financeOwner:profile?.owner}));
   if(action==='task-save'&&req.method==='POST')return send(200,await saveAgendaTask(db,readJson(req),{financeToken:profile?.owner?hash:null}));
-  if(action==='task-action'&&req.method==='POST')return send(200,await changeAgendaTask(db,readJson(req)));
+  if(action==='task-action'&&req.method==='POST'){
+   const data=readJson(req),result=await changeAgendaTask(db,data);
+   const warning=data.operation==='delete'?await removeDeletedTaskFiles(db,result.task.id):'';
+   return send(200,warning?{...result,warning}:result);
+  }
+  if(taskFileActions.includes(action)){
+   if(req.method!==(action==='task-files'?'GET':'POST'))return send(405,{error:'Acción o método no permitido.'});
+   return send(200,await administerTaskFiles(db,action,action==='task-files'?req.query:readJson(req)));
+  }
   if(action==='content'&&req.method==='GET')return send(200,await publishedContent({env,store:db}));
   if(action==='content-save'&&req.method==='POST'){
    const data=readJson(req,550000);if(!Number.isInteger(data.version)||data.version<0)return send(400,{error:'Recarga el editor de contenido.'});
@@ -173,6 +182,7 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
  }catch(error){
   if(error.portalCode==='PORTAL_DATABASE_SETUP_REQUIRED'){
    if(financeActions.includes(action))error.portalMessage=financeSetupMessage;
+   if(taskFileActions.includes(action))error.portalMessage=taskFileSetup;
    if(action==='staff-setup-finish'&&error.storageOperation?.startsWith('portal_staff_'))error.portalMessage=pinSetupMessage;
    if(['agenda','task-save','task-action'].includes(action))error.portalMessage=error.storageOperation==='portal_save_priced_task'
     ?financeSetupMessage:'Habilita la agenda ejecutando database/portal-agenda.sql en Supabase → SQL Editor.';

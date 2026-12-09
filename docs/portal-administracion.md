@@ -147,6 +147,8 @@ Instala o actualiza la agenda ejecutando [portal-agenda.sql](../database/portal-
 
 En Administración **Agenda y tareas** muestra la semana, el mes o **Mi trabajo**. Los pedidos y tickets con fecha objetivo aparecen automáticamente y se siguen editando desde el detalle de la solicitud. Las tareas internas admiten responsable, fecha, hora de Panamá, etiquetas, tipo, prioridad, estado y referencias vinculadas. Sus datos no aparecen en el seguimiento público. Desde cada tarea puedes ponerla en curso, completarla, reabrirla o eliminarla con confirmación.
 
+Para habilitar **Archivos adjuntos**, ejecuta [portal-task-attachments.sql](../database/portal-task-attachments.sql) en Supabase después de instalar la agenda. Desde **Nueva tarea**, **Editar** o **Archivos** puedes adjuntar varios archivos de hasta 50 MB cada uno. El portal carga los archivos directamente al bucket privado de Supabase y emite enlaces de descarga temporales para el personal con acceso a la agenda.
+
 Al crear o editar una tarea puedes elegir a cualquier integrante con cuenta activa en Equipo. **Mi trabajo** muestra las tareas del perfil actual o del responsable elegido. En la demostración los cambios se conservan hasta recargar.
 
 

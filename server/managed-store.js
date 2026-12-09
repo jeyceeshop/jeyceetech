@@ -5,6 +5,7 @@ export function managedStore({request,rpc}){
  return {
   async agenda({from,to,assignee,includeOverdue}){return rpc('portal_agenda',{p_from:from,p_to:to,p_assignee:assignee,p_include_overdue:includeOverdue});},
   async saveTask(id,version,task){return rpc('portal_save_task',{p_id:id,p_version:version,p_task:task});},
+  async taskAttachmentKeys(id,file,deleted=false){return rpc('portal_task_attachment_keys',{p_task:id,p_file:file,p_deleted:deleted});},
   async getContent(){const rows=await optional(()=>request('site_content?id=eq.main&select=*&limit=1'));return rows?.[0]||{version:0,setupRequired:true};},
   async publishContent(version,document){return result('portal_publish_content',{p_version:version,p_document:document});},
   async quotes(reference){return await optional(()=>request('portal_quotes?entry_reference=eq.'+encodeURIComponent(reference)+'&select=*&order=created_at.desc&limit=100'))||[];},

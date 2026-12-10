@@ -12,6 +12,7 @@ const monthFormat=new Intl.DateTimeFormat('es-PA',{month:'long',year:'numeric',t
 const dateText=day=>dateFormat.format(new Date(day+'T00:00:00Z'));
 const normalized=value=>value.trim().toLocaleLowerCase('es-PA');
 const options=(labels,value)=>Object.entries(labels).map(([id,label])=>`<option value="${id}" ${id===value?'selected':''}>${label}</option>`).join('');
+const starValues=[1,2,3,4,5];
 
 function taskAssignee(names,current,team=[]){
  if(!names.length){
@@ -44,8 +45,10 @@ function taskButtons(item,attachments){
  return progress+edit+button('delete','Eliminar','agenda-delete');
 }
 
-function agendaItem(item,today,showReference,manageCompensation,attachments){
+function agendaItem(item,today,showReference,manageCompensation,attachments,isOwner){
  const task=item.source==='task';
+ const canRate=isOwner&&task&&item.status==='completed';
+ const ratingAction=item.rating?'Editar calificación':'Calificar';
  const reference=item.quote_number||item.entry_reference;
  const kind=task?taskKinds[item.kind]:item.kind==='ticket'?'Ticket':'Solicitud';
  const status=task?taskStatuses[item.status]:statusFor(item.status).label;
@@ -60,10 +63,14 @@ function agendaItem(item,today,showReference,manageCompensation,attachments){
    ${item.description?`<p class="agenda-description">${esc(item.description)}</p>`:''}
    ${item.compensation?`<p class="agenda-compensation"><strong>${financeMoney(item.compensation.amount_cents)}</strong>
     <span>· ${compensationStatus(item.compensation)}</span></p>`:''}
+   ${canRate&&item.rating?`<p class="agenda-rating-summary"><span aria-hidden="true">${'★'.repeat(item.rating.stars)}<span class="agenda-rating-empty">${'★'.repeat(5-item.rating.stars)}</span></span>
+    <span>${item.rating.stars} de 5 estrellas</span></p>`:''}
   </div>
   <div class="agenda-item-actions">
    ${task?taskButtons(item,attachments):''}
    ${task&&manageCompensation?`<button type="button" class="portal-small-button" data-task="${esc(item.id)}" data-compensation>Importe y pago</button>`:''}
+   ${canRate?`<button type="button" class="portal-small-button" data-task="${esc(item.id)}" data-task-action="rate"
+    aria-label="${item.rating?'Editar calificación de':'Calificar'} «${esc(item.title)}»">${ratingAction}</button>`:''}
    ${item.entry_reference&&showReference?`<button class="portal-small-button" type="button" data-agenda-reference="${esc(item.entry_reference)}">Ver ${item.kind==='ticket'?'ticket':'solicitud'}</button>`:''}
   </div>
  </article>`;
@@ -82,7 +89,7 @@ function agendaDays(range,totals,today,selected,mode){
  return html;
 }
 
-export function initAdminAgenda(panel,{request,getStaffName,openRequest,manageCompensation=false,attachments=true}){
+export function initAdminAgenda(panel,{request,getStaffName,openRequest,isOwner=false,attachments=true}){
  const today=panamaDate();
  let mode='week',anchor=today,selected='',items=[],assignees=[],compensationTeam=null,revision=0,saving=false;
  const changingTasks=new Set();
@@ -115,7 +122,8 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest,manageCo
   <div data-agenda-items></div>
  </section>
  <dialog class="agenda-dialog" aria-labelledby="agenda-editor-title"><div data-agenda-editor></div></dialog>
- <dialog class="agenda-dialog" aria-labelledby="agenda-compensation-title" data-agenda-compensation-dialog></dialog>`;
+ <dialog class="agenda-dialog" aria-labelledby="agenda-compensation-title" data-agenda-compensation-dialog></dialog>
+ ${isOwner?'<dialog class="agenda-dialog" aria-labelledby="agenda-rating-title" data-agenda-rating-dialog></dialog>':''}`;
 
  const find=selector=>panel.querySelector(selector);
  const owner=find('[data-agenda-owner]'),status=find('[data-agenda-status]'),tag=find('[data-agenda-tag]');
@@ -159,10 +167,10 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest,manageCo
    groups.get(key).push(item);
   }
   const order=mine?['Hoy','Próximas','Vencidas']:[...groups.keys()];
-  const showCompensationActions=manageCompensation&&compensationTeam!==null;
+  const showCompensationActions=isOwner&&compensationTeam!==null;
   list.innerHTML=order.filter(key=>groups.has(key)).map(key=>{
    const cards=groups.get(key).map(item=>{
-    const card=agendaItem(item,today,Boolean(openRequest),showCompensationActions,attachments);
+    const card=agendaItem(item,today,Boolean(openRequest),showCompensationActions,attachments,isOwner);
     return mine?`<div class="agenda-dated-item"><p class="agenda-meta">${dateText(item.due_date)}</p>${card}</div>`:card;
    }).join('');
    return `<section class="agenda-day-list"><h4>${mine?key:dateText(key)}</h4><div>${cards}</div></section>`;
@@ -209,8 +217,8 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest,manageCo
   find('[data-agenda-editor]').innerHTML=`<form data-portal-form>
    <h3 id="agenda-editor-title">${task?'Editar tarea':'Nueva tarea'}</h3>
    <label>Título<input name="title" required minlength="2" maxlength="120" value="${esc(props.title)}"></label>
-   ${taskAssignee(assignees,props.assignee,!task&&manageCompensation?compensationTeam??[]:[])}
-   ${!task&&manageCompensation?amountField('Importe a pagar (USD, opcional)','',{name:'compensationAmount',required:false}):''}
+   ${taskAssignee(assignees,props.assignee,!task&&isOwner?compensationTeam??[]:[])}
+   ${!task&&isOwner?amountField('Importe a pagar (USD, opcional)','',{name:'compensationAmount',required:false}):''}
    <div class="form-row">
     <label>Fecha<input name="due_date" type="date" required value="${esc(props.due_date)}"></label>
     <label>Hora en Panamá (opcional)<input name="due_time" type="time" value="${esc(props.due_time?.slice(0,5))}"></label>
@@ -296,6 +304,63 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest,manageCo
   if(focusFiles&&files)files.focus();else form.elements.title.focus();
  }
 
+ function rateTask(task){
+  const ratingDialog=find('[data-agenda-rating-dialog]');
+  ratingDialog.innerHTML=`<form data-portal-form>
+   <h3 id="agenda-rating-title">Calificar tarea</h3>
+   <p class="agenda-rating-task">${esc(task.title)} · ${esc(task.assignee)}</p>
+   <fieldset class="agenda-rating-field">
+    <legend>Calificación de 1 a 5 estrellas</legend>
+    <div class="agenda-rating-choices">${starValues.map(value=>`<label>
+     <input type="radio" name="stars" value="${value}" aria-label="${value===1?'1 estrella':value+' estrellas'}" required ${value===task.rating?.stars?'checked':''}>
+     <span aria-hidden="true">★</span></label>`).join('')}</div>
+   </fieldset>
+   <p class="form-note" role="status"></p>
+   <div class="agenda-editor-actions">
+    <button class="button light" type="submit">Guardar calificación</button>
+    <button class="portal-small-button" type="button" data-rating-close>Cancelar</button>
+   </div>
+  </form>`;
+  const form=ratingDialog.querySelector('form'),radios=[...form.querySelectorAll('input')];
+  const save=form.querySelector('[type="submit"]'),close=form.querySelector('[data-rating-close]');
+  const message=form.querySelector('[role="status"]');
+  let busy=false,stale=false;
+  function paintStars(){
+   const selected=Number(form.elements.stars.value);
+   for(const radio of radios)radio.parentElement.toggleAttribute('data-filled',Number(radio.value)<=selected);
+   message.textContent=selected?selected+' de 5 estrellas':'';
+  }
+  form.onchange=paintStars;
+  close.onclick=()=>ratingDialog.close();
+  ratingDialog.oncancel=event=>{if(busy)event.preventDefault();};
+  form.onsubmit=async event=>{
+   event.preventDefault();
+   if(busy||stale)return;
+   const stars=Number(form.elements.stars.value);
+   busy=save.disabled=close.disabled=true;
+   radios.forEach(radio=>radio.disabled=true);
+   message.textContent='Guardando calificación…';
+   try{
+    await request('task-rating',{},{id:task.id,taskVersion:task.version,version:task.rating?.version??0,stars});
+    ratingDialog.close();
+    notice.textContent='Calificación guardada.';
+    await load({keepNotice:true});
+    (list.querySelector(`[data-task="${task.id}"][data-task-action="rate"]`)||find('[data-agenda-list-title]')).focus();
+   }catch(error){
+    message.textContent=error.message;
+    stale=error.status===404||error.status===409;
+    if(stale)await load({keepNotice:true});
+   }finally{
+    busy=close.disabled=false;
+    save.disabled=stale;
+    radios.forEach(radio=>radio.disabled=stale);
+   }
+  };
+  paintStars();
+  ratingDialog.showModal();
+  (radios.find(radio=>radio.checked)||radios[0]).focus();
+ }
+
  async function changeTask(task,action,button){
   const deleting=action==='delete';
   if(deleting&&!confirm('¿Eliminar la tarea «'+task.title+'»?'))return;
@@ -366,7 +431,8 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest,manageCo
      notice.textContent='Importe o pago guardado.';
      return load({keepNotice:true});
     }});
-   }else if(button.dataset.taskAction==='files')edit(task,true);
+   }else if(button.dataset.taskAction==='rate')rateTask(task);
+   else if(button.dataset.taskAction==='files')edit(task,true);
    else if(button.dataset.taskAction)changeTask(task,button.dataset.taskAction,button);
    else edit(task);
   }

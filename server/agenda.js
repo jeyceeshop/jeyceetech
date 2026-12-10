@@ -29,7 +29,20 @@ function savedTask(item){
  return {task:safeItem(item)};
 }
 
-export async function readAgenda(db,query,{includeStaff=false,financeToken,financeOwner=false}={}){
+export const taskRatingSetup='Habilita las calificaciones ejecutando database/portal-task-ratings.sql en el SQL Editor de Supabase.';
+
+async function agendaRatings(db,token,ids){
+ if(!ids.length||!db.taskRatingsForAgenda)return [];
+ try{
+  const ratings=await db.taskRatingsForAgenda(token,ids);
+  return Array.isArray(ratings)?ratings:[];
+ }catch(error){
+  if(error.portalCode==='PORTAL_DATABASE_SETUP_REQUIRED')return [];
+  throw error;
+ }
+}
+
+export async function readAgenda(db,query,{includeStaff=false,staffToken,owner=false}={}){
  const {from,to}=query;
  if(!validDate(from)||!validDate(to)||to<from||(Date.parse(to)-Date.parse(from))/86400000>40)fail('Selecciona un periodo de hasta 41 días.');
  const assignee=shortText(query.assignee??'',0,100,'Revisa el nombre del responsable.');
@@ -39,14 +52,33 @@ export async function readAgenda(db,query,{includeStaff=false,financeToken,finan
   includeStaff?db.staffDirectory():[]
  ]);
  const team=staff.filter(account=>account.active);
- const taskIds=items.filter(item=>item.source==='task').map(task=>task.id);
- const compensation=financeToken&&db.taskCompensationForAgenda?await agendaCompensation(db,financeToken,taskIds):null;
- const byTask=new Map((compensation||[]).map(item=>[item.task_id,item]));
+ const tasks=items.filter(item=>item.source==='task');
+ const [compensation,ratings]=await Promise.all([
+  staffToken&&db.taskCompensationForAgenda?agendaCompensation(db,staffToken,tasks.map(task=>task.id)):null,
+  owner?agendaRatings(db,staffToken,tasks.filter(task=>task.status==='completed').map(task=>task.id)):[]
+ ]);
+ const payByTask=new Map((compensation||[]).map(item=>[item.task_id,item]));
+ const ratingByTask=new Map(ratings.map(rating=>[rating.task_id,rating]));
  return {
-  items:items.map(item=>({...safeItem(item),...(byTask.has(item.id)?{compensation:byTask.get(item.id)}:{})})),
+  items:items.map(item=>({...safeItem(item),
+   ...(payByTask.has(item.id)?{compensation:payByTask.get(item.id)}:{}),
+   ...(ratingByTask.has(item.id)?{rating:ratingByTask.get(item.id)}:{})})),
   assignees:team.map(account=>account.name),
-  ...(compensation&&financeOwner?{compensationTeam:team.map(({id,name,title})=>({id,name,title}))}:{})
+  ...(compensation&&owner?{compensationTeam:team.map(({id,name,title})=>({id,name,title}))}:{})
  };
+}
+
+export async function rateAgendaTask(db,token,{id,taskVersion,version,stars}){
+ checkTaskVersion(id,taskVersion,1);
+ checkTaskVersion(id,version);
+ if(!Number.isInteger(stars)||stars<1||stars>5)fail('Elige una calificación de 1 a 5 estrellas.');
+ const rating=await db.setTaskRating(token,id,taskVersion,version,stars);
+ if(!rating)fail('No encontramos esa tarea.',404);
+ if(rating.forbidden)fail('Solo el jefe puede calificar las tareas.',403);
+ if(rating.not_completed)fail('La tarea debe estar completada para calificarla.',409);
+ if(rating.conflict)fail('La tarea o su calificación cambió. Abre la tarea de nuevo para continuar.',409);
+ if(rating.invalid_rating)fail('Elige una calificación de 1 a 5 estrellas.');
+ return {rating};
 }
 
 export async function saveAgendaTask(db,data,{financeToken}={}){

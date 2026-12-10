@@ -28,6 +28,10 @@ export function staffStore({request,rpc}) {
   createOwner: owner => rpc('portal_staff_bootstrap', {p_owner: owner}),
   staffDirectory: () => rpc('portal_staff_directory', {}),
   staffHistory: page => rpc('portal_staff_history', {p_page: page}),
+  taskRatingsForAgenda: (token,ids) => rpc('portal_task_ratings_for_agenda',{p_token:token,p_tasks:ids}),
+  setTaskRating: (token,id,taskVersion,version,stars) => rpc('portal_set_task_rating',{
+   p_token:token,p_id:id,p_task_version:taskVersion,p_version:version,p_stars:stars
+  }),
   taskCompensationForAgenda: (token,ids) => rpc('portal_task_compensation_for_agenda',{p_token:token,p_tasks:ids}),
   setTaskCompensation: (token,id,taskVersion,version,staff,amount) => rpc('portal_set_task_compensation',{
    p_token:token,p_task:id,p_task_version:taskVersion,p_version:version,p_staff:staff,p_amount:amount

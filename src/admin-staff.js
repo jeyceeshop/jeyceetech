@@ -14,6 +14,7 @@ const activityLabels={
  reply:'Respondió al cliente',
  note:'Agregó una nota interna',
  'task-save':'Gestionó una tarea',
+ 'task-rating':'Calificó una tarea',
  'task-compensation':'Actualizó el importe de una tarea',
  'task-payment':'Registró un pago de tarea',
  'task-payment-reversed':'Cambió un pago de tarea a pendiente',

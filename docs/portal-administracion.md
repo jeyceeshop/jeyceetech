@@ -151,6 +151,8 @@ Para habilitar **Archivos adjuntos**, ejecuta [portal-task-attachments.sql](../d
 
 Al crear o editar una tarea puedes elegir a cualquier integrante con cuenta activa en Equipo. **Mi trabajo** muestra las tareas del perfil actual o del responsable elegido. En la demostración los cambios se conservan hasta recargar.
 
+Para habilitar las calificaciones, ejecuta [portal-task-ratings.sql](../database/portal-task-ratings.sql) en Supabase después de instalar la agenda y las cuentas del equipo. Desde una tarea completada, el jefe puede abrir **Calificar**, guardar de 1 a 5 estrellas y cambiar la nota después. La calificación es visible para el jefe y se vuelve a mostrar al completar una tarea reabierta.
+
 
 ### Ganancias de tareas y control financiero
 

@@ -173,7 +173,7 @@ export async function initAdmin({demo=false}={}){
   }
   const agendaButton=find('#tab-agenda'), requestsButton=find('#tab-requests'), contentButton=find('#tab-content'), teamButton=find('#tab-staff');
   if(agendaButton){
-   const agenda=initAdminAgenda(find('#admin-agenda-panel'),{request,getStaffName:()=>staffName,manageCompensation:profile?.owner,attachments:!demo,openRequest:requestsButton?reference=>{
+   const agenda=initAdminAgenda(find('#admin-agenda-panel'),{request,getStaffName:()=>staffName,isOwner:profile?.owner,attachments:!demo,openRequest:requestsButton?reference=>{
     tab('requests');
     open(reference);
    }:null});

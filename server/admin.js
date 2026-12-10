@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {readAgenda,saveAgendaTask,changeAgendaTask} from './agenda.js';
+import {readAgenda,saveAgendaTask,changeAgendaTask,rateAgendaTask,taskRatingSetup} from './agenda.js';
 import {changeFinance,checkedFinance,readFinance} from './finance.js';
 import {publishedContent} from './content.js';
 import {contentPatch,resolveContent} from '../src/content-schema.js';
@@ -127,7 +127,12 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
    const list=await db.list({kind,status,search,page,archived,archiveAvailable});
    return send(200,{...list,entries:list.entries.map(adminEntry),stats,page,archiveAvailable});
   }
-  if(action==='agenda'&&req.method==='GET')return send(200,await readAgenda(db,req.query,{includeStaff:installed,financeToken:profile?hash:null,financeOwner:profile?.owner}));
+  if(action==='agenda'&&req.method==='GET')return send(200,await readAgenda(db,req.query,{includeStaff:installed,staffToken:profile?hash:null,owner:profile?.owner}));
+  if(action==='task-rating'){
+   if(req.method!=='POST')return send(405,{error:'Método no permitido.'});
+   if(!profile?.owner)return send(403,{error:'Solo el jefe puede calificar las tareas.'});
+   return send(200,await rateAgendaTask(db,hash,readJson(req)));
+  }
   if(action==='task-save'&&req.method==='POST')return send(200,await saveAgendaTask(db,readJson(req),{financeToken:profile?.owner?hash:null}));
   if(action==='task-action'&&req.method==='POST'){
    const data=readJson(req),result=await changeAgendaTask(db,data);
@@ -183,6 +188,7 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
   if(error.portalCode==='PORTAL_DATABASE_SETUP_REQUIRED'){
    if(financeActions.includes(action))error.portalMessage=financeSetupMessage;
    if(taskFileActions.includes(action))error.portalMessage=taskFileSetup;
+   if(action==='task-rating')error.portalMessage=taskRatingSetup;
    if(action==='staff-setup-finish'&&error.storageOperation?.startsWith('portal_staff_'))error.portalMessage=pinSetupMessage;
    if(['agenda','task-save','task-action'].includes(action))error.portalMessage=error.storageOperation==='portal_save_priced_task'
     ?financeSetupMessage:'Habilita la agenda ejecutando database/portal-agenda.sql en Supabase → SQL Editor.';

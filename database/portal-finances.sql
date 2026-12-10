@@ -13,6 +13,10 @@ create table if not exists public.portal_task_compensation (
  check ((staff_id is null)=(amount_cents is null)),
  check (paid_on is null or (amount_cents is not null and earned_on is not null and paid_on>=earned_on))
 );
+-- Las tareas eliminadas conservan su origen aunque ya no tengan un task_id.
+alter table public.portal_task_compensation add column if not exists source text not null default 'task'
+ check (source='task' or (source='manual' and task_id is null and staff_id is not null
+  and earned_on is not null and paid_on is not null and earned_on=paid_on));
 create index if not exists portal_compensation_earned on public.portal_task_compensation(earned_on) where amount_cents is not null;
 create index if not exists portal_compensation_paid on public.portal_task_compensation(paid_on) where paid_on is not null;
 create index if not exists portal_compensation_staff on public.portal_task_compensation(staff_id) where staff_id is not null;
@@ -129,7 +133,7 @@ returns jsonb language plpgsql security definer set search_path='' as $$
 declare actor public.portal_staff:=public.portal_finance_actor(p_token); compensation public.portal_task_compensation;
 begin
  if actor.id is null or not actor.owner then return jsonb_build_object('forbidden',true); end if;
- select * into compensation from public.portal_task_compensation where id=p_id and amount_cents is not null for update;
+ select * into compensation from public.portal_task_compensation where id=p_id and source='task' and amount_cents is not null for update;
  if not found then return null; end if;
  if compensation.version<>p_version or (compensation.paid_on is not null)=p_paid then return jsonb_build_object('conflict',true); end if;
  if p_paid and compensation.earned_on is null then return jsonb_build_object('not_earned',true); end if;
@@ -176,7 +180,7 @@ declare
 begin
  if actor.id is null then return jsonb_build_object('forbidden',true); end if;
  with task_pay as (
-  select c.id,c.task_id,c.title,c.amount_cents,c.earned_on,c.paid_on,c.version,f.name as staff_name,
+ select c.id,c.task_id,c.source,c.staff_id,c.title,c.amount_cents,c.earned_on,c.paid_on,c.version,f.name as staff_name,
    coalesce(c.earned_on>=p_month and c.earned_on<next_month,false) as earned_this_month,
    coalesce(c.paid_on>=p_month and c.paid_on<next_month,false) as paid_this_month
   from public.portal_task_compensation c join public.portal_staff f on f.id=c.staff_id
@@ -241,10 +245,10 @@ begin
   left join public.portal_tasks t on t.id=c.task_id
   join public.portal_staff f on f.id=c.staff_id
    or (c.staff_id is null and f.active and lower(btrim(f.name))=lower(btrim(t.assignee)))
-  where c.earned_on is not null and c.paid_on is null
+  where c.source='task' and c.earned_on is not null and c.paid_on is null
  )
  select jsonb_build_object(
-  'people',(select coalesce(jsonb_agg(jsonb_build_object('id',f.id,'name',f.name,'title',f.title)
+  'people',(select coalesce(jsonb_agg(jsonb_build_object('id',f.id,'name',f.name,'title',f.title,'active',f.active)
     order by f.name,f.id),'[]'::jsonb)
    from public.portal_staff f where f.active or exists(select 1 from payable where staff_id=f.id)),
   'tasks',(select coalesce(jsonb_agg(to_jsonb(payable) order by earned_on desc,id),'[]'::jsonb) from payable)
@@ -259,11 +263,11 @@ declare
  compensation public.portal_task_compensation; linked uuid; task_version integer; outcome jsonb;
 begin
  if actor.id is null or not actor.owner then return jsonb_build_object('forbidden',true); end if;
- select task_id into linked from public.portal_task_compensation where id=p_id;
+ select task_id into linked from public.portal_task_compensation where id=p_id and source='task';
  if linked is not null then
   select version into task_version from public.portal_tasks where id=linked for update;
  end if;
- select * into compensation from public.portal_task_compensation where id=p_id for update;
+ select * into compensation from public.portal_task_compensation where id=p_id and source='task' for update;
  if not found then return null; end if;
  if compensation.version<>p_version or compensation.paid_on is not null then return jsonb_build_object('conflict',true); end if;
  if compensation.earned_on is null then return jsonb_build_object('not_earned',true); end if;
@@ -282,11 +286,54 @@ begin
 exception when sqlstate 'PFC01' then return outcome;
 end $$;
 
+create or replace function public.portal_save_manual_payment(p_token text,p_id uuid,p_version integer,p_payment jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+ actor public.portal_staff:=public.portal_finance_actor(p_token);
+ payment public.portal_task_compensation;
+ staff uuid:=(p_payment->>'staffId')::uuid; concept text:=btrim(p_payment->>'title');
+ paid date:=(p_payment->>'date')::date; cents integer:=(p_payment->>'amount')::integer;
+begin
+ if actor.id is null or not actor.owner then return jsonb_build_object('forbidden',true); end if;
+ if p_payment is null then
+  delete from public.portal_task_compensation where id=p_id and source='manual' and version=p_version returning * into payment;
+ else
+  if paid is null or paid>timezone('America/Panama',now())::date then
+   return jsonb_build_object('invalid_manual_date',true);
+  end if;
+  if concept is null or char_length(concept) not between 2 and 140 or concept ~ '[[:cntrl:]]' then
+   return jsonb_build_object('invalid_concept',true);
+  end if;
+  if not exists(select 1 from public.portal_staff f where f.id=staff and (f.active or exists(
+   select 1 from public.portal_task_compensation where id=p_id and source='manual' and staff_id=staff
+  ))) then return jsonb_build_object('invalid_manual_assignee',true); end if;
+
+  if p_version=0 then
+   insert into public.portal_task_compensation(id,source,staff_id,title,amount_cents,earned_on,paid_on)
+   values(p_id,'manual',staff,concept,cents,paid,paid) on conflict(id) do nothing returning * into payment;
+  else
+   update public.portal_task_compensation set staff_id=staff,title=concept,amount_cents=cents,
+    earned_on=paid,paid_on=paid,version=version+1 where id=p_id and source='manual' and version=p_version returning * into payment;
+  end if;
+ end if;
+ if payment.id is null then
+  select * into payment from public.portal_task_compensation where id=p_id and source='manual';
+  if not found then return null; end if;
+  if p_payment is not null and payment.version=p_version+1 and payment.staff_id=staff and payment.title=concept
+   and payment.amount_cents=cents and payment.paid_on=paid then return to_jsonb(payment); end if;
+  return jsonb_build_object('conflict',true);
+ end if;
+ perform public.portal_staff_audit(actor,case when p_payment is null then 'manual-payment-delete' else 'manual-payment-save' end,payment.title);
+ return to_jsonb(payment);
+end $$;
+
 revoke all on function public.portal_save_priced_task(text,uuid,jsonb,uuid,integer),
- public.portal_finance_payment_options(text),public.portal_register_task_payment(text,uuid,integer,uuid,integer,date)
+ public.portal_finance_payment_options(text),public.portal_register_task_payment(text,uuid,integer,uuid,integer,date),
+ public.portal_save_manual_payment(text,uuid,integer,jsonb)
  from public,anon,authenticated;
 grant execute on function public.portal_save_priced_task(text,uuid,jsonb,uuid,integer),
- public.portal_finance_payment_options(text),public.portal_register_task_payment(text,uuid,integer,uuid,integer,date)
+ public.portal_finance_payment_options(text),public.portal_register_task_payment(text,uuid,integer,uuid,integer,date),
+ public.portal_save_manual_payment(text,uuid,integer,jsonb)
  to service_role;
 
 notify pgrst,'reload schema';

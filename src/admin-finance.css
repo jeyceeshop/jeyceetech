@@ -39,6 +39,8 @@
 
 .finance-section-heading h2 { margin: 0; }
 .finance-section .staff-account-actions strong { margin-inline-end: 6px; }
+.finance-payment-fields { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.finance-payment-fields[hidden] { display: none; }
 .agenda-compensation { margin: 9px 0 0; color: var(--peach); }
 .agenda-compensation span { color: #cbb7a7; }
 

@@ -18,6 +18,8 @@ const activityLabels={
  'task-compensation':'Actualizó el importe de una tarea',
  'task-payment':'Registró un pago de tarea',
  'task-payment-reversed':'Cambió un pago de tarea a pendiente',
+ 'manual-payment-save':'Guardó un pago directo al equipo',
+ 'manual-payment-delete':'Eliminó un pago directo al equipo',
  'finance-entry-save':'Guardó un movimiento financiero',
  'finance-entry-delete':'Eliminó un movimiento financiero',
  'content-save':'Publicó contenido',

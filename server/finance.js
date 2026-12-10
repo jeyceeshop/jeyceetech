@@ -5,6 +5,9 @@ const messages={
  forbidden:[403,'Tu cuenta no tiene acceso a esta operación.'],
  conflict:[409,'El registro cambió. Actualiza la vista e inténtalo de nuevo.'],
  invalid_assignee:[409,'Selecciona la cuenta activa del responsable de la tarea.'],
+ invalid_manual_assignee:[409,'Selecciona una cuenta activa del equipo.'],
+ invalid_concept:[400,'Escribe un concepto de 2 a 140 caracteres.'],
+ invalid_manual_date:[400,'La fecha de pago debe ser hoy o una fecha anterior en Panamá.'],
  paid_locked:[409,'Cambia el estado del pago a pendiente antes de corregir el importe.'],
  missing_amount:[400,'Indica cuánto se pagó por la tarea.'],
  not_earned:[409,'Completa la tarea antes de registrar el pago.'],
@@ -34,6 +37,12 @@ function validDate(date){
  return Number.isFinite(parsed)&&!date.startsWith('0000')&&new Date(parsed).toISOString().slice(0,10)===date;
 }
 
+function financeTitle(value){
+ const title=typeof value==='string'?value.trim():'';
+ if(title.length<2||title.length>140||/[\p{Cc}]/u.test(title))fail('Escribe un concepto de 2 a 140 caracteres.');
+ return title;
+}
+
 export function checkedFinance(result){
  if(!result)fail('No encontramos ese registro.',404);
  for(const [reason,[status,message]] of Object.entries(messages)){
@@ -61,6 +70,16 @@ export async function readFinance(db,token,query){
 
 export async function changeFinance(db,token,action,data){
  const {id,version}=data;
+ if(action==='finance-manual-payment-save'||action==='finance-manual-payment-delete'){
+  const deleting=action==='finance-manual-payment-delete';
+  checkId(id,version,deleting?1:0);
+  if(deleting)return checkedFinance(await db.saveManualPayment(token,id,version,null));
+  const {staffId,date}=data;
+  if(typeof staffId!=='string'||!uuid.test(staffId))fail('Selecciona al integrante del equipo.');
+  if(!validDate(date))fail('Selecciona una fecha de pago válida.');
+  const payment={staffId,date,title:financeTitle(data.title),amount:amountCents(data.amount)};
+  return checkedFinance(await db.saveManualPayment(token,id,version,payment));
+ }
  if(action==='finance-payment-register'){
   checkId(id,version);
   if(typeof data.staffId!=='string'||!uuid.test(data.staffId))fail('Selecciona al integrante del equipo.');
@@ -91,8 +110,6 @@ export async function changeFinance(db,token,action,data){
 
  const {date,kind}=data;
  if(!validDate(date))fail('Selecciona una fecha válida.');
- const title=typeof data.title==='string'?data.title.trim():'';
- if(title.length<2||title.length>140||/[\p{Cc}]/u.test(title))fail('Escribe un concepto de 2 a 140 caracteres.');
  if(!['income','expense'].includes(kind))fail('Selecciona ingreso u otro gasto.');
- return checkedFinance(await db.saveFinanceEntry(token,id,version,{date,kind,title,amount:amountCents(data.amount)}));
+ return checkedFinance(await db.saveFinanceEntry(token,id,version,{date,kind,title:financeTitle(data.title),amount:amountCents(data.amount)}));
 }

@@ -101,63 +101,98 @@ export function editTaskCompensation(dialog,{task,team,request,onSaved}){
  };
 }
 
-async function registerTeamPayment(dialog,request,onSaved){
- showDialog(dialog,`<h3 id="finance-dialog-title">Registrar pago al equipo</h3>
-  <p data-payment-options-status role="status">Cargando tareas completadas…</p>${cancelButton}`);
+async function registerTeamPayment(dialog,request,onSaved,existing){
+ const heading=existing?'Editar pago directo':'Registrar pago al equipo';
+ showDialog(dialog,`<h3 id="finance-dialog-title">${heading}</h3>
+  <p data-payment-options-status role="status">Cargando integrantes del equipo…</p>${cancelButton}`);
  const loading=dialog.querySelector('[data-payment-options-status]');
  let options;
  try{options=await request('finance-payment-options');}
  catch(error){loading.textContent=error.message;return;}
  if(!dialog.open||!loading.isConnected)return;
 
+ const today=panamaDate(),paymentId=existing?.id||crypto.randomUUID();
+ const people=[...options.people];
+ if(existing&&!people.some(person=>person.id===existing.staff_id)){
+  people.push({id:existing.staff_id,name:existing.staff_name,active:false});
+ }
  showDialog(dialog,`<form data-portal-form>
-  <h3 id="finance-dialog-title">Registrar pago al equipo</h3>
-  <label>Persona<select name="staffId" required>
-   <option value="">Selecciona a la persona</option>
-   ${options.people.map(person=>`<option value="${esc(person.id)}">${esc(person.name)} · ${esc(person.title)}</option>`).join('')}
-  </select></label>
-  <label>Tarea completada<select name="id" required disabled></select></label>
-  ${amountField('Importe del pago (USD)')}
-  <label>Fecha del pago<input name="date" type="date" required max="${panamaDate()}" value="${panamaDate()}"></label>
+  <h3 id="finance-dialog-title">${heading}</h3>
+  ${existing?'':`<label>Tipo de pago<select name="paymentType">
+   <option value="manual">Pago directo (sin tarea)</option><option value="task">Pago de tarea</option>
+  </select></label>`}
+  <label>Persona<select name="staffId" required></select></label>
+  <fieldset class="finance-payment-fields" data-manual-fields>
+   <label>Concepto<input name="title" required minlength="2" maxlength="140" value="${esc(existing?.title)}" placeholder="Ej. Diseño gráfico"></label>
+   ${amountField('Importe del pago (USD)',amountValue(existing?.amount_cents))}
+  </fieldset>
+  <fieldset class="finance-payment-fields" data-task-fields hidden disabled>
+   <label>Tarea completada<select name="taskId" required></select></label>
+   ${amountField('Importe del pago (USD)','',{name:'taskAmount'})}
+  </fieldset>
+  <label>Fecha del pago<input name="date" type="date" required max="${today}" value="${existing?.paid_on||today}"></label>
   <p role="status"></p>
   <div class="agenda-editor-actions">
-   <button type="submit" class="button light" disabled>Registrar pago</button>${cancelButton}
+   <button type="submit" class="button light" disabled>${existing?'Guardar pago':'Registrar pago'}</button>
+   ${existing?'<button type="button" class="portal-small-button" data-remove-manual>Eliminar pago</button>':''}${cancelButton}
   </div>
  </form>`);
- const form=dialog.querySelector('form'),{staffId,id,amount,date}=form.elements;
+ const form=dialog.querySelector('form'),{paymentType,staffId,taskId,taskAmount,date}=form.elements;
  const submit=form.querySelector('[type="submit"]'),notice=form.querySelector('[role="status"]');
+ const manualFields=form.querySelector('[data-manual-fields]'),taskFields=form.querySelector('[data-task-fields]');
+ const usesTask=()=>paymentType?.value==='task';
  let tasks=[],selected;
- id.onchange=()=>{
-  selected=tasks.find(task=>task.id===id.value);
-  amount.value=amountValue(selected?.amount_cents);
-  amount.readOnly=selected?.amount_cents!=null;
-  amount.disabled=!selected;
+ taskId.onchange=()=>{
+  selected=tasks.find(task=>task.id===taskId.value);
+  taskAmount.value=amountValue(selected?.amount_cents);
+  taskAmount.readOnly=selected?.amount_cents!=null;
+  taskAmount.disabled=!selected;
   date.min=selected?.earned_on||'';
-  if(selected&&date.value<date.min)date.value=panamaDate();
-  submit.disabled=!selected;
+  if(selected&&date.value<date.min)date.value=today;
+  submit.disabled=!staffId.value||(usesTask()&&!selected);
  };
  staffId.onchange=()=>{
-  tasks=options.tasks.filter(task=>task.staff_id===staffId.value);
-  id.innerHTML='<option value="">Selecciona la tarea</option>'+tasks.map(task=>`<option value="${esc(task.id)}">${esc(task.title)} · ${dateLabel(task.earned_on)}</option>`).join('');
-  id.disabled=!tasks.length;
-  notice.textContent=staffId.value&&!tasks.length?'Esta persona no tiene tareas completadas pendientes de pago.':'';
-  id.onchange();
+  tasks=usesTask()?options.tasks.filter(task=>task.staff_id===staffId.value):[];
+  taskId.innerHTML='<option value="">Selecciona la tarea</option>'+tasks.map(task=>`<option value="${esc(task.id)}">${esc(task.title)} · ${dateLabel(task.earned_on)}</option>`).join('');
+  taskId.disabled=!tasks.length;
+  notice.textContent=usesTask()&&staffId.value&&!tasks.length?'Esta persona no tiene tareas completadas pendientes de pago.':'';
+  taskId.onchange();
  };
- staffId.onchange();
+ function updatePaymentType(){
+  const current=staffId.value||existing?.staff_id||'';
+  const eligible=people.filter(person=>usesTask()||person.active!==false||person.id===existing?.staff_id);
+  staffId.innerHTML='<option value="">Selecciona a la persona</option>'+eligible.map(person=>`<option value="${esc(person.id)}">
+   ${esc(person.name)}${person.title?' · '+esc(person.title):''}${person.active===false?' · Cuenta inactiva':''}</option>`).join('');
+  if(eligible.some(person=>person.id===current))staffId.value=current;
+  taskFields.hidden=taskFields.disabled=!usesTask();
+  manualFields.hidden=manualFields.disabled=usesTask();
+  staffId.onchange();
+ }
+ if(paymentType)paymentType.onchange=updatePaymentType;
+ updatePaymentType();
  let paymentDate='';
  bindForm(dialog,data=>{
   paymentDate=data.date;
-  return request('finance-payment-register',{},{
-   id:selected.id,version:selected.version,staffId:staffId.value,
-   amount:selected.amount_cents==null?data.amount:null,date:data.date
+  if(!usesTask())return request('finance-manual-payment-save',{},{
+   id:paymentId,version:existing?.version??0,staffId:data.staffId,title:data.title,amount:data.amount,date:data.date
   });
- },()=>onSaved(paymentDate));
+  return request('finance-payment-register',{},{
+   id:selected.id,version:selected.version,staffId:data.staffId,
+   amount:selected.amount_cents==null?data.taskAmount:null,date:data.date
+  });
+ },()=>onSaved(paymentDate,existing?'Pago actualizado.':'Pago registrado.'));
+ const remove=form.querySelector('[data-remove-manual]');
+ if(remove)remove.onclick=()=>{
+  if(confirm('¿Eliminar el pago directo «'+existing.title+'»?'))saveDialog(dialog,
+   ()=>request('finance-manual-payment-delete',{},{id:paymentId,version:existing.version}),
+   ()=>onSaved(existing.paid_on,'Pago eliminado.'));
+ };
 }
 
 export function initAdminFinance(panel,{owner,request}){
  panel.classList.add('finance-panel');
  panel.innerHTML=`<div class="admin-page-heading"><div><h1>${owner?'Control financiero':'Mis ganancias'}</h1>
-  <p>${owner?'Registra ingresos por trabajo, otros gastos y pagos al equipo.':'Consulta lo generado por tus tareas completadas y los pagos recibidos.'}</p></div></div>
+  <p>${owner?'Registra ingresos por trabajo, otros gastos y pagos al equipo.':'Consulta lo generado y los pagos que has recibido.'}</p></div></div>
   <div class="finance-toolbar">
    <label>Mes<input type="month" lang="es-PA" data-finance-month value="${panamaDate().slice(0,7)}" required pattern="[0-9]{4}-[0-9]{2}"></label>
    ${owner?'<button type="button" class="button light" data-finance-add disabled>Registrar movimiento</button>':''}
@@ -185,22 +220,27 @@ export function initAdminFinance(panel,{owner,request}){
      <button type="button" class="portal-small-button" data-entry="${esc(entry.id)}">Editar</button></div>
    </article>`).join(''):'<p class="portal-empty">Sin movimientos registrados para este mes.</p>'}</div>
   </section>`:''}
-  <section class="finance-section"><div class="finance-section-heading"><h2>${owner?'Pagos de tareas':'Detalle de tareas'}</h2>
+  <section class="finance-section"><div class="finance-section-heading"><h2>${owner?'Pagos al equipo':'Detalle de ganancias'}</h2>
    ${owner?'<button type="button" class="portal-small-button" data-team-payment>Registrar pago al equipo</button>':''}</div>
    ${owner?`<p class="form-note">Generado por el equipo en el mes · ${financeMoney(report.earned)}<br>
     Pendiente de pago del mes · ${financeMoney(report.pending)}</p>`:''}
-   <div class="staff-list">${report.payments.length?report.payments.map(payment=>`<article class="staff-account">
-    <div><h3>${esc(payment.title)}</h3><p>${owner?esc(payment.staff_name)+' · ':''}${compensationStatus(payment)}</p>
-     <p>Completada el ${dateLabel(payment.earned_on)}${!payment.earned_this_month?' · generada en otro mes':''}</p></div>
-    <div class="staff-account-actions"><strong>${financeMoney(payment.amount_cents)}</strong>${owner?paymentButton(payment):''}</div>
-   </article>`).join(''):'<p class="portal-empty">Sin ganancias ni pagos de tareas para este mes.</p>'}</div>
+   <div class="staff-list">${report.payments.length?report.payments.map(payment=>{
+    const manual=payment.source==='manual';
+    return `<article class="staff-account">
+     <div><h3>${esc(payment.title)}</h3><p>${owner?esc(payment.staff_name)+' · ':''}${manual?'Pago directo · '+dateLabel(payment.paid_on):compensationStatus(payment)}</p>
+      ${manual?'':`<p>Completada el ${dateLabel(payment.earned_on)}${!payment.earned_this_month?' · generada en otro mes':''}</p>`}</div>
+     <div class="staff-account-actions"><strong>${financeMoney(payment.amount_cents)}</strong>${owner?(manual?
+      `<button type="button" class="portal-small-button" data-manual-payment="${esc(payment.id)}">Editar pago</button>`:paymentButton(payment)):''}</div>
+    </article>`;
+   }).join(''):'<p class="portal-empty">Sin ganancias ni pagos para este mes.</p>'}</div>
   </section>`;
   content.querySelectorAll('[data-entry]').forEach(button=>button.onclick=()=>editEntry(report.entries.find(entry=>entry.id===button.dataset.entry)));
+  const paymentSaved=(date,message)=>{month.value=date.slice(0,7);return load(message);};
   const teamPayment=content.querySelector('[data-team-payment]');
-  if(teamPayment)teamPayment.onclick=()=>registerTeamPayment(dialog,request,date=>{
-   month.value=date.slice(0,7);
-   return load('Pago registrado.');
-  });
+  if(teamPayment)teamPayment.onclick=()=>registerTeamPayment(dialog,request,paymentSaved);
+  content.querySelectorAll('[data-manual-payment]').forEach(button=>button.onclick=()=>registerTeamPayment(
+   dialog,request,paymentSaved,report.payments.find(payment=>payment.id===button.dataset.manualPayment)
+  ));
 
   content.querySelectorAll('[data-payment]').forEach(button=>button.onclick=()=>editPayment(
    dialog,report.payments.find(payment=>payment.id===button.dataset.payment),request,()=>load('Pago actualizado.')

@@ -11,7 +11,7 @@ import {canAccess} from '../src/staff-permissions.js';
 import {notifyPortal} from './portal-email.js';
 import {administerTaskFiles,removeDeletedTaskFiles,taskFileActions,taskFileSetup} from './task-attachments.js';
 import {serviceStatuses,portalReferencePattern,storageReference} from '../src/portal-data.js';
-const financeActions=['finance','finance-entry-save','finance-entry-delete','task-compensation','task-payment','finance-payment-options','finance-payment-register'];
+const financeActions=['finance','finance-entry-save','finance-entry-delete','task-compensation','task-payment','finance-payment-options','finance-payment-register','finance-manual-payment-save','finance-manual-payment-delete'];
 const financeSetupMessage='Ejecuta database/portal-finances.sql en Supabase para habilitar las ganancias y el control financiero.';
 const archiveActions = ['archive','restore'];
 const archiveSetupMessage = 'Ejecuta database/portal-request-archive.sql en Supabase para habilitar el archivo de solicitudes.';

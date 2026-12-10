@@ -145,9 +145,48 @@ test('task earnings follow completion and payment dates, survive deletion, and a
   assert.equal(paid.earned,4725+2600);
   assert.deepEqual((await call('finance-payment-options',{cookie:owner})).data.tasks,[]);
 
+  // This recipient has no tasks. A direct payment is earned and paid in the same month.
+  const manual={id:randomUUID(),version:0,staffId:other.id,title:'Diseño gráfico',amount:'38.00',date:today};
+  const direct=(data,cookie=owner)=>post('finance-manual-payment-save',data,cookie);
+  assert.equal((await direct(manual,angeline.cookie)).code,403);
+  assert.equal((await direct({...manual,title:''})).code,400);
+  assert.equal((await direct({...manual,amount:'0'})).code,400);
+  assert.equal((await direct({...manual,date:'9999-01-01'})).code,400);
+  assert.equal((await direct({...manual,staffId:randomUUID()})).code,409);
+  const registered=await direct(manual);
+  assert.equal(registered.code,200,JSON.stringify(registered.data));
+  assert.equal(registered.data.task_id,null);
+  assert.equal(registered.data.source,'manual');
+  assert.deepEqual((await direct(manual)).data,registered.data);
+  assert.equal((await direct({...manual,amount:'39.00'})).code,409);
+  const otherReport=(await report(other.cookie)).data;
+  assert.equal(otherReport.earned,3800);
+  assert.equal(otherReport.paid,3800);
+  assert.equal(otherReport.pending,0);
+  assert.equal(otherReport.payments.length,1);
+  assert.equal(otherReport.payments[0].title,'Diseño gráfico');
+  assert.equal((await report(angeline.cookie)).data.payments.some(item=>item.id===manual.id),false);
+  const teamReport=(await report(owner)).data;
+  assert.equal(teamReport.paid,paid.paid+3800);
+  assert.equal(teamReport.expenses,0);
+  assert.equal(teamReport.payments.find(item=>item.id===payment.id).source,'task');
+  assert.equal((await post('task-payment',{id:manual.id,version:1,paid:false},owner)).code,404);
+  assert.equal((await post('finance-manual-payment-delete',{id:payment.id,version:payment.version},owner)).code,404);
+
+  const correction={...manual,amount:'42.75',date:priorDate,version:registered.data.version};
+  const corrected=await direct(correction);
+  assert.equal(corrected.code,200,JSON.stringify(corrected.data));
+  assert.deepEqual((await direct(correction)).data,corrected.data);
+  assert.equal((await report(other.cookie)).data.paid,0);
+  assert.equal((await report(other.cookie,priorDate.slice(0,7))).data.paid,4275);
+  assert.equal((await post('finance-manual-payment-delete',{id:manual.id,version:1},owner)).code,409);
+  assert.equal((await post('finance-manual-payment-delete',{id:manual.id,version:2},owner)).code,200);
+  assert.equal((await report(other.cookie,priorDate.slice(0,7))).data.paid,0);
+
   await pg.exec('set role anon');
   await assert.rejects(pg.query('select * from public.portal_task_compensation'),/permission denied/);
   await assert.rejects(pg.query("select public.portal_finance_report(null,'2026-12-01')"),/permission denied/);
+  await assert.rejects(pg.query('select public.portal_save_manual_payment(null,$1,0,null)',[manual.id]),/permission denied/);
   await pg.exec('reset role');
  }finally{await pg.close();}
 });

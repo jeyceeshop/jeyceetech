@@ -20,4 +20,10 @@ export function priceLabel(price,cadence){return price===null?'A cotización':mo
 export function billingLabel(cadence){return cadence==='month'?'por mes':'por proyecto';}
 
 export function offerFor(slug,tier){return applyPromotion(priceFor(slug,tier));}
+// El catálogo admite importes a cotización y el orden puede cambiar desde el portal.
+export function entryOffer(slug){
+ const offers=Object.keys(pricing[slug]||{}).map(tier=>offerFor(slug,tier));
+ const priced=offers.filter(o=>Number.isFinite(o.price));
+ return priced.sort((a,b)=>a.price-b.price)[0]??applyPromotion(null);
+}
 export function offerText(slug,tier){const offer=offerFor(slug,tier);return priceLabel(offer.price)+(offer.percent?' ('+offer.percent+'% de descuento)':'');}

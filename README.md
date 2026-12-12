@@ -191,11 +191,11 @@ La creación anterior solo local queda obsoleta para pedidos nuevos. Los metadat
 
 El brief requiere código de país (prefijo internacional con +; Panamá +507 por defecto) y teléfono sin repetir ese prefijo. Ambos se validan en navegador y servidor. El número normalizado se incluye en la notificación HTML/texto a business y en el mensaje preparado para WhatsApp; no se almacena en los metadatos locales del pedido.
 
-## Homepage: proceso, referentes y equipo
+## Portada, proyecto destacado y equipo
 
 La página inicial incorpora «Nuestro proceso. Tus resultados», con cuatro etapas: investigamos, diseñamos y desarrollamos, probamos y optimizamos, lanzamos y crecemos. Cada tarjeta presenta las actividades y el resultado esperado; el acompañamiento posterior depende del alcance contratado. El contenido está en `src/home-sections.js` y sus estilos adaptables en `src/home-sections.css`.
 
-La sección de referentes muestra 8 logotipos locales de referentes de moda, lujo, tecnología y consumo: Samsung, Apple, Nike, adidas, McDonald’s, Louis Vuitton, Gucci y Chanel, identificados expresamente como inspiración de diseño, no como clientes ni socios. Las fuentes de los SVG están documentadas en `public/brands/README.md`. La sección de equipo presenta estrategia, diseño, desarrollo y marketing; sus cifras describen el catálogo y el método actuales, sin inventar años de experiencia, proyectos realizados ni premios.
+La portada destaca el primer proyecto publicado del portafolio con enlace a su caso. Los conceptos se identifican como tales en la galería. La sección de equipo presenta estrategia, diseño, desarrollo y marketing; sus cifras describen el catálogo y el método actuales, sin inventar años de experiencia, proyectos realizados ni premios.
 
 El sistema de cupones por registro fue retirado: no hay formulario, campo de checkout, pestaña de administración ni envío de promociones. `/api/promotions` devuelve 410 sin acceder a la base de datos ni enviar correo. Los registros históricos de una instalación que ejecutó el SQL anterior permanecen privados en Supabase, sin borrado automático. Los pedidos anteriores conservan su metadata para no alterar su historial. Las instalaciones nuevas no crean las tablas de la campaña retirada. La base de datos no requiere cambios para retirar la campaña.
 

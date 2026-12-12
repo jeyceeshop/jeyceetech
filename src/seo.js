@@ -1,6 +1,7 @@
 import {projects,projectForPath,projectPath} from './portfolio.js';
 import {managedContent} from './content-state.js';
-import {services} from './catalog.js';
+import {services,plans} from './catalog.js';
+import {offerFor,billingLabel} from './pricing.js';
 import {officialInstagram} from './social.js';
 import {serviceSeo} from './service-seo.js';
 import {guides} from './resources.js';
@@ -51,11 +52,17 @@ export function breadcrumbHtml(path){const crumbs=breadcrumbsFor(path);if(!crumb
 export function structuredData(path){
  const meta=seoFor(path);if(meta.noindex)return null;
  const organizationId=site.origin+'/#organization',websiteId=site.origin+'/#website',pageId=meta.url+'#webpage';
- const organization={'@type':'Organization','@id':organizationId,name:site.name,url:site.origin+'/',sameAs:[officialInstagram.url],logo:site.origin+'/mark.svg',email:site.email,telephone:site.phone,areaServed:{'@type':'Country',name:'Panamá',identifier:'PA'},founder:{'@type':'Person',name:'Julian Cueto',url:site.origin+'/quienes-somos#fundador'},contactPoint:[{'@type':'ContactPoint',contactType:'sales',telephone:site.phone,email:site.email,availableLanguage:['es']},{'@type':'ContactPoint',contactType:'customer support',email:'support@jeycee.shop',url:site.origin+'/soporte',availableLanguage:['es']}]};
+ const organization={'@type':'Organization','@id':organizationId,name:site.name,slogan:'Luxury in Every Detail',url:site.origin+'/',sameAs:[officialInstagram.url],logo:site.origin+'/mark.svg',email:site.email,telephone:site.phone,areaServed:{'@type':'Country',name:'Panamá',identifier:'PA'},founder:{'@type':'Person',name:'Julian Cueto',url:site.origin+'/quienes-somos#fundador'},contactPoint:[{'@type':'ContactPoint',contactType:'sales',telephone:site.phone,email:site.email,availableLanguage:['es']},{'@type':'ContactPoint',contactType:'customer support',email:'support@jeycee.shop',url:site.origin+'/soporte',availableLanguage:['es']}]};
  const page={'@type':meta.type==='Article'?'WebPage':meta.type||'WebPage','@id':pageId,url:meta.url,name:meta.guide?.title||meta.title,description:meta.description,inLanguage:'es-PA',isPartOf:{'@id':websiteId},about:{'@id':organizationId}};
  const graph=[organization,{'@type':'WebSite','@id':websiteId,name:site.name,url:site.origin+'/',inLanguage:'es-PA',publisher:{'@id':organizationId}},page];
  const crumbs=breadcrumbsFor(path);if(crumbs.length)graph.push({'@type':'BreadcrumbList','@id':meta.url+'#breadcrumbs',itemListElement:crumbs.map((c,i)=>({'@type':'ListItem',position:i+1,name:c.name,item:site.origin+c.path}))});
- if(meta.service){graph.push({'@type':'Service','@id':meta.url+'#service',name:meta.service.name+' en Panamá',serviceType:meta.service.name,description:meta.description,url:meta.url,provider:{'@id':organizationId},areaServed:{'@type':'Country',name:'Panamá',identifier:'PA'},availableChannel:{'@type':'ServiceChannel',serviceUrl:site.origin+'/contacto'}});graph.push({'@type':'FAQPage','@id':meta.url+'#faq',isPartOf:{'@id':pageId},mainEntity:meta.questions.map(([q,a])=>({'@type':'Question',name:q,acceptedAnswer:{'@type':'Answer',text:a}}))});}
+ if(meta.service){
+  const offers=plans.flatMap(plan=>{
+   const {price}=offerFor(meta.service.slug,plan.id);
+   if(!Number.isFinite(price))return [];
+   return [{'@type':'Offer',name:plan.name+' · '+billingLabel(meta.service.cadence),price,priceCurrency:'USD',url:meta.url+'#planes-servicio'}];
+  });
+  graph.push({'@type':'Service',offers,'@id':meta.url+'#service',name:meta.service.name+' en Panamá',serviceType:meta.service.name,description:meta.description,url:meta.url,provider:{'@id':organizationId},areaServed:{'@type':'Country',name:'Panamá',identifier:'PA'},availableChannel:{'@type':'ServiceChannel',serviceUrl:site.origin+'/contacto'}});graph.push({'@type':'FAQPage','@id':meta.url+'#faq',isPartOf:{'@id':pageId},mainEntity:meta.questions.map(([q,a])=>({'@type':'Question',name:q,acceptedAnswer:{'@type':'Answer',text:a}}))});}
  if(meta.path==='/servicios')graph.push({'@type':'ItemList','@id':meta.url+'#catalog',name:'Servicios de Jey Cee en Panamá',itemListElement:services.map((s,i)=>({'@type':'ListItem',position:i+1,name:s.name,url:site.origin+'/servicios/'+s.slug}))});
  if(meta.path==='/portafolio')graph.push({'@type':'ItemList','@id':meta.url+'#projects',name:'Portafolio de Jey Cee',description:'Proyectos publicados y exploraciones creativas de Jey Cee.',itemListElement:projects.map((p,i)=>({'@type':'ListItem',position:i+1,name:p.name+(p.liveUrl?' · Tienda en línea':' · Proyecto conceptual'),url:site.origin+projectPath(p)}))});
  if(meta.project?.liveUrl)graph.push({

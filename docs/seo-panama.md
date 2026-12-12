@@ -4,9 +4,9 @@
 
 Dominio canónico: **https://www.jeycee.shop**. El nombre de marca es **Jey Cee**, tanto en el contenido visible como en los datos estructurados de la organización. Teléfono oficial: +507 6091-3544; ventas: business@jeycee.shop; soporte: support@jeycee.shop. No se inventa dirección física, presencia en Google Maps, clientes, premios, reseñas ni posiciones en buscadores.
 
-`npm run build` ejecuta Vite y `scripts/generate-site.mjs`. Publica 48 documentos HTML completos: 38 URLs indexables, nueve páginas auxiliares con noindex y el 404. Las páginas públicas se leen sin ejecutar JavaScript; sus interacciones siguen funcionando con el mismo código del sitio. El menú y el pie también aparecen en el HTML inicial. Sin JavaScript, se ocultan los formularios para evitar envíos nativos con datos personales en la URL, y se ofrece contacto directo.
+`npm run build` ejecuta Vite y `scripts/generate-site.mjs`. Genera 49 documentos HTML completos. Hay 39 URLs indexables, nueve páginas auxiliares con noindex y el 404. El HTML público incluye el menú, el pie y el contenido principal. Si JavaScript está desactivado se ofrece contacto directo y se ocultan los formularios.
 
-Vercel usa archivos estáticos y `cleanUrls: true`, sin el antiguo rewrite global a index.html. Las rutas desconocidas usan el 404.html con estado HTTP 404 del alojamiento; no se generan páginas vacías con estado 200 para URLs inventadas. Las APIs y los controles de autenticación permanecen separados. Vite preview no reproduce exactamente los estados y redirecciones de Vercel: el verificador de producción local simula las rutas limpias y los errores para revisar el resultado del build.
+En Vercel, `/api/site` renderiza las páginas públicas con la versión publicada del catálogo. El portal y las páginas transaccionales cargan su lógica aparte. La verificación local del build comprueba los archivos generados. Los estados HTTP, las redirecciones y las cabeceras reales se deben comprobar en el despliegue.
 
 ## Intenciones de búsqueda
 
@@ -31,22 +31,22 @@ Cuatro guías en `/recursos` con enlaces a servicios y cotización:
 3. Cómo preparar un brief de diseño gráfico: objetivo, público, piezas, formatos, referencias y revisiones.
 4. Marketing digital para pymes en Panamá: canales, presupuesto, atención y medición.
 
-Los contenidos están en `src/resources.js`. Las tarifas de la guía se calculan desde el catálogo y no requieren copiar precios en varios archivos. La promoción temporal se explica por separado; al vencer, conviene redeplegar para que el HTML estático refleje el estado actualizado. El navegador también aplica las fechas del catálogo al renderizar.
+Los contenidos están en `src/resources.js`. Las tarifas de la guía se calculan desde el catálogo y no requieren copiar precios en varios archivos. El descuento de lanzamiento del 10 % se aplica una vez al importe regular, sin cupón ni fecha de vencimiento.
 
 ## Metadatos y rastreo
 
 `src/seo.js` comparte los metadatos entre generación HTML y navegador. Cada página indexable tiene título, descripción, canonical sin query/fragment, idioma es-PA, Open Graph, tarjeta social y JSON-LD. Los enlaces de navegación incluyen migas de pan. El HTML inicial tiene el contenido del servicio correcto; no depende de que el buscador reemplace un título genérico tras ejecutar JavaScript.
 
-Se generan `/sitemap.xml` y `/robots.txt`. El sitemap contiene únicamente las 38 URLs públicas canónicas, con una sola versión por página. No se inventan fechas lastmod para aparentar actualizaciones. Robots permite rastrear el sitio y excluye `/api/`. Admin, checkout, seguimiento, soporte, facturación, reseñas y páginas legales muestran noindex. El noindex no es una medida de seguridad: la administración conserva autenticación y las conversaciones conservan comprobación de contacto.
+Se generan `/sitemap.xml` y `/robots.txt`. El sitemap contiene únicamente las 39 URLs públicas canónicas, con una sola versión por página. No se inventan fechas lastmod para aparentar actualizaciones. Robots permite rastrear el sitio y excluye `/api/`. Admin, checkout, seguimiento, soporte, facturación, reseñas y páginas legales muestran noindex. El noindex no es una medida de seguridad: la administración conserva autenticación y las conversaciones conservan comprobación de contacto.
 
 JSON-LD representa Organization, WebSite, WebPage, BreadcrumbList, Service, ItemList, FAQPage y Article cuando corresponden. Las preguntas y respuestas marcadas son las que se muestran en cada servicio. No se marca un promedio de cinco estrellas ni se prometen resultados enriquecidos. Las referencias de otras marcas no aparecen como clientes ni vínculos sameAs. No se incluye SearchAction porque el sitio no tiene un buscador interno.
 
 ## Carga y recursos
 
-- Imagen principal WebP (~56 KB), manteniendo la composición del original PNG (~1,8 MB).
-- La portada precarga su imagen principal para adelantar su descarga. Las vistas previas sociales usan un JPEG optimizado de 1200 × 675 (~70 KB).
+- El retrato de portada usa WebP de 640 o 1254 px y prioridad alta. Las imágenes de los proyectos se cargan de forma diferida salvo las portadas de cada caso.
+- El HTML público se entrega listo para leer. El navegador reutiliza el contenido del servidor y carga los módulos interactivos según la página.
+- Los datos estructurados de cada servicio incluyen los planes de precio publicado en USD con la promoción aplicada una vez. Business se cotiza a medida.
 - DM Sans y Manrope variables se sirven localmente, con font-display swap y licencias OFL. No se solicitan fuentes a Google.
-- Los logotipos de referentes siguen locales y con carga diferida.
 - No se añade analítica publicitaria ni cookies nuevas.
 
 ## Pasos que requieren tu cuenta de Google
@@ -71,6 +71,6 @@ Antes de publicar cambios de dominio, actualiza `site.origin` en `src/seo.js` y 
 
 `npm run build` y `node --test tests/*.test.js`. Las pruebas de SEO revisan HTML final sin JavaScript, metadatos únicos, datos estructurados, enlaces internos, rutas del sitemap, exclusión de páginas privadas y recursos existentes. El navegador local revisa páginas y formularios con el HTML generado, tanto con JavaScript como sin él. La inspección de los servidores públicos está limitada si el entorno bloquea las conexiones; Search Console es la fuente para verificar el rastreo real.
 
-## Portafolio conceptual
+## Portafolio
 
-La colección `/portafolio` y sus cuatro casos tienen HTML completo, títulos, descripciones, breadcrumbs, imágenes sociales y canonical propios. El índice declara ItemList; cada caso declara CreativeWork con estado Conceptual y una descripción de marca ficticia. No se declaran clientes, resultados comerciales, premios o reseñas inventados. Las cinco rutas entran en el sitemap y en el renderizado público de Vercel.
+La colección `/portafolio` y sus cinco casos tienen HTML, títulos, descripciones, imágenes sociales y URL canónica propios. La colección declara ItemList y los casos usan CreativeWork. Proyectos Alheir, S.A. enlaza a la tienda publicada. Los otros cuatro casos se identifican como conceptos. Las seis rutas entran en el sitemap y en el renderizado público de Vercel.

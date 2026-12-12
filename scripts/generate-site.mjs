@@ -1,16 +1,12 @@
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {join,dirname} from 'node:path';
-import {renderHome} from '../src/home.js';
-import {renderPage} from '../src/pages.js';
-import {navigationHtml,footerDirectoryHtml} from '../src/site-layout.js';
-import {staticPaths,indexablePaths,seoHead,breadcrumbHtml,site} from '../src/seo.js';
+import {renderSite} from '../server/site-render.js';
+import {staticPaths,indexablePaths,site} from '../src/seo.js';
 const destination='dist',template=await readFile(join(destination,'index.html'),'utf8');
 await mkdir('server/generated',{recursive:true});await writeFile('server/generated/site-template.html',template);
 for(const marker of ['SEO_HEAD','APP_NAV','APP_MAIN','APP_FOOTER'])if(!template.includes('<!--'+marker+'-->'))throw Error('Missing HTML marker: '+marker);
 for(const path of [...staticPaths,'/404']){
- const content=path==='/'?renderHome():breadcrumbHtml(path)+renderPage(path).html;
- let html=template.replace('<!--SEO_HEAD-->',seoHead(path)).replace('<!--APP_NAV-->',navigationHtml()).replace('<!--APP_MAIN-->',content).replace('<!--APP_FOOTER-->',footerDirectoryHtml());
- html=html.replace('<main id="main-content">',`<main id="main-content"${path==='/'?'':' class="inner-page section"'}>`);
+ const html=renderSite(template,path);
  const file=join(destination,path==='/'?'index.html':path.slice(1)+'.html');await mkdir(dirname(file),{recursive:true});await writeFile(file,html);
 }
 const sitemap='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+indexablePaths.map(path=>'  <url><loc>'+site.origin+(path==='/'?'/':path)+'</loc></url>').join('\n')+'\n</urlset>\n';

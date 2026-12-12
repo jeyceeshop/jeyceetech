@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import handler from '../api/reviews.js';
 function response(){return {headers:{},setHeader(k,v){this.headers[k]=v;},status(n){this.code=n;return this;},json(data){this.data=data;return this;}};}
-const request=(body)=>({method:'POST',headers:{'content-type':'application/json'},body});
+const request=(body)=>({method:'POST',headers:{host:'review.test',origin:'https://review.test','content-type':'application/json'},body});
 test('reviews API: availability, validation, moderated writes and approved reads',async()=>{
  const oldURL=process.env.SUPABASE_URL,oldKey=process.env.SUPABASE_SERVICE_ROLE_KEY,oldFetch=globalThis.fetch;
  try{
@@ -12,6 +12,10 @@ test('reviews API: availability, validation, moderated writes and approved reads
  process.env.SUPABASE_URL='https://example.supabase.co';process.env.SUPABASE_SERVICE_ROLE_KEY='test-only-placeholder';
  let called=0;globalThis.fetch=async()=>{called++;throw Error('must not fetch invalid submissions');};
  for(const body of [{author:'A',text:'An actual review',rating:6,consent:true},{author:'A',text:'Too short',rating:5,consent:true},{author:'A',text:'An actual review',rating:5,consent:false},{author:'A',text:'An actual review',rating:5,consent:true,website:'spam'}]){res=response();await handler(request(body),res);assert.equal(res.code,400);}
+ const other=request({});other.headers.origin='https://different.test';
+ res=response();await handler(other,res);assert.equal(res.code,403);
+ res=response();await handler(request('not-json'),res);assert.equal(res.code,400);
+ res=response();await handler(request({text:'x'.repeat(16500)}),res);assert.equal(res.code,413);
  const validFields={author:'Cliente',text:'Una opinión válida sin trampa.',rating:5,consent:true};
  res=response();await handler(request(validFields),res);assert.equal(res.code,400);
  const wrong=issueChallenge(process.env.SUPABASE_SERVICE_ROLE_KEY);

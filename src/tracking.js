@@ -1,8 +1,8 @@
-import {recentOrderNumber} from './order-drafts.js';
+import {recentOrderNumber,forgetButton} from './order-drafts.js';
 import {centsLabel,quoteStatusLabels} from './proposals.js';
 import {requestProgress} from './request-progress.js';
 import {requestWhatsApp} from './whatsapp.js';
-import {quoteCard} from './quote-ui.js';
+import {quoteCard,printQuote} from './quote-ui.js';
 import {installAntiSpam} from './antispam.js';
 import {portalRequest,esc,badge,dateLabel,messageCards,portalArrow} from './portal-ui.js';
 import {statusFor} from './portal-data.js';
@@ -83,7 +83,15 @@ export function initTracking(){
    fill.className='portal-small-button';
    fill.textContent='Usar mi última referencia de este navegador';
    fill.onclick=()=>{lookup.elements.reference.value=recent;lookup.elements.contact.focus();};
-   lookup.elements.reference.closest('label').after(fill);
+   const shortcuts=document.createElement('div');
+   shortcuts.className='tracking-shortcuts';
+   shortcuts.append(fill);
+   forgetButton(shortcuts,()=>{
+    if(lookup.elements.reference.value===recent)lookup.elements.reference.value='';
+    shortcuts.remove();
+    lookup.elements.reference.focus();
+   });
+   lookup.elements.reference.closest('label').after(shortcuts);
   }
  }catch{}
  const refreshButton=document.createElement('button');
@@ -128,12 +136,14 @@ export function initTracking(){
   reply.hidden=!data.conversationAvailable;verify.hidden=!(data.contactRequired||data.quoteContactRequired);document.querySelector('#tracking-legacy-help').hidden=data.conversationAvailable===true||data.contactRequired===true;
   const {entry}=data,quotes=data.quotes||[];
   const quote=quotes.find(q=>q.status==='accepted')||quotes.find(q=>q.status==='sent')||quotes[0];
-  const next=entry.kind==='order'||quote
+  const next=!entry.kind
+   ? '<p>Confirma el correo o teléfono de tu solicitud para ver el servicio, las fechas y la conversación.</p>'
+   : entry.kind==='order'||quote
    ? requestProgress(entry.reference,{quote,verifyContact:data.quoteContactRequired,showReference:false,showQuote:false})
    : `<p><strong>Siguiente paso:</strong> ${data.contactRequired?'Confirma el correo o teléfono para abrir la conversación.':ticketNextStep[entry.status]||statusFor(entry.status).hint}</p>`;
   const html=`<article class="panel tracking-summary">
-   <span class="eyebrow">${entry.kind==='order'?'Solicitud':'Ticket'} · ${esc(entry.reference)}</span>
-   <h2>${esc(entry.service)}</h2>${entry.plan?'<p>'+esc(entry.plan)+'</p>':''}
+   <span class="eyebrow">${entry.kind==='ticket'?'Ticket':'Solicitud'} · ${esc(entry.reference)}</span>
+   <h2>${esc(entry.service||'Estado de tu solicitud')}</h2>${entry.plan?'<p>'+esc(entry.plan)+'</p>':''}
    ${quote&&entry.status==='received'?'':badge(entry.status)}
    ${next}
    ${quote?`<div class="tracking-offer"><div><strong>${esc(quote.number)} · ${quote.paid_at?'Pago confirmado':quoteStatusLabels[quote.status]}</strong>
@@ -145,7 +155,7 @@ export function initTracking(){
     <button type="button" class="portal-small-button" data-copy-ref="${esc(entry.reference)}">Copiar referencia</button>
    </div>
    <a class="text-link" href="${requestWhatsApp(entry.reference)}" target="_blank" rel="noopener noreferrer">Consultar por WhatsApp ${portalArrow}</a>
-   <dl><div><dt>Recibido</dt><dd>${dateLabel(entry.createdAt)}</dd></div><div><dt>Última actualización</dt><dd>${dateLabel(entry.updatedAt)}</dd></div>${entry.dueDate?'<div><dt>Fecha objetivo acordada</dt><dd>'+dateLabel(entry.dueDate)+'</dd></div>':''}</dl>
+   ${entry.createdAt?`<dl><div><dt>Recibido</dt><dd>${dateLabel(entry.createdAt)}</dd></div><div><dt>Última actualización</dt><dd>${dateLabel(entry.updatedAt)}</dd></div>${entry.dueDate?'<div><dt>Fecha objetivo acordada</dt><dd>'+dateLabel(entry.dueDate)+'</dd></div>':''}</dl>`:''}
   </article>`;
   const nextQuotesKey=JSON.stringify(quotes),nextMessagesKey=JSON.stringify(data.messages);
   const changed=html!==summaryHtml||nextQuotesKey!==quotesKey||nextMessagesKey!==messagesKey;
@@ -162,7 +172,10 @@ export function initTracking(){
 
  function paintQuotes(data){
   let box=document.querySelector('#tracking-quotes');if(!box){box=document.createElement('section');box.id='tracking-quotes';document.querySelector('#tracking-summary').after(box);}
-  box.innerHTML=(data.quotes||[]).length?'<h2>Tus cotizaciones.</h2>'+data.quotes.map(q=>quoteCard(q)+(q.status==='sent'?`<form data-portal-form data-quote="${esc(q.id)}" class="panel quote-decision"><h3>Responder a ${esc(q.number)}</h3><label>Tu nombre *<input name="name" required minlength="2" maxlength="100" autocomplete="name"></label><label>Respuesta<select name="decision"><option value="accept">Aceptar esta propuesta</option><option value="changes">Solicitar ajustes</option></select></label><label data-change-note hidden>Ajustes que necesitas *<textarea name="note" rows="3" maxlength="1000"></textarea></label><label class="checkbox" data-consent><input type="checkbox" name="consent" required><span>He leído los entregables, el precio, el plazo y las condiciones de esta propuesta y los acepto. Esta acción no confirma un pago.</span></label><button type="submit" class="button light">Confirmar respuesta</button><p role="status" data-decision-status></p></form>`:'')).join(''):'';
+  box.innerHTML=(data.quotes||[]).length?'<h2>Tus cotizaciones.</h2>'+data.quotes.map(q=>quoteCard(q)+`<button type="button" class="portal-small-button quote-print-button" data-print-quote="${esc(q.id)}" aria-label="Imprimir o guardar PDF · ${esc(q.number)}">Imprimir o guardar PDF</button>`+(q.status==='sent'?`<form data-portal-form data-quote="${esc(q.id)}" class="panel quote-decision"><h3>Responder a ${esc(q.number)}</h3><label>Tu nombre *<input name="name" required minlength="2" maxlength="100" autocomplete="name"></label><label>Respuesta<select name="decision"><option value="accept">Aceptar esta propuesta</option><option value="changes">Solicitar ajustes</option></select></label><label data-change-note hidden>Ajustes que necesitas *<textarea name="note" rows="3" maxlength="1000"></textarea></label><label class="checkbox" data-consent><input type="checkbox" name="consent" required><span>He leído los entregables, el precio, el plazo y las condiciones de esta propuesta y los acepto. Esta acción no confirma un pago.</span></label><button type="submit" class="button light">Confirmar respuesta</button><p role="status" data-decision-status></p></form>`:'')).join(''):'';
+  for(const button of box.querySelectorAll('[data-print-quote]')){
+   button.onclick=()=>printQuote(data.quotes.find(q=>q.id===button.dataset.printQuote),data.entry.reference);
+  }
   for(const form of box.querySelectorAll('form')){
    const q=data.quotes.find(q=>q.id===form.dataset.quote),status=form.querySelector('[data-decision-status]'),guard=guardFor(form,status);guard.renew();
    form.elements.decision.onchange=()=>{const changes=form.elements.decision.value==='changes';form.querySelector('[data-change-note]').hidden=!changes;form.elements.note.required=changes;form.querySelector('[data-consent]').hidden=changes;form.elements.consent.required=!changes;};
@@ -205,6 +218,7 @@ export function initTracking(){
   summary.replaceChildren();
   thread.replaceChildren();
   document.querySelector('#tracking-quotes')?.remove();
+  document.querySelector('#print-proposal')?.remove();
   lookupGuard.renew();
   lookup.elements.reference.focus();});
 }

@@ -47,3 +47,24 @@
 }
 
 .quote-table-scroll:focus-visible{outline:2px solid var(--peach);outline-offset:3px}
+
+.quote-print-button{margin:0 0 22px;min-height:44px}
+#print-proposal{display:none}
+@media print{
+ body:has(>#print-proposal){background:white;color:#271e18;display:block}
+ body:has(>#print-proposal)>:not(#print-proposal){display:none!important}
+ #print-proposal{display:block;padding:5mm 4mm;font:11pt/1.45 "DM Sans",sans-serif;overflow-wrap:anywhere}
+ #print-proposal *{color:#271e18;background:none;box-shadow:none;min-width:0}
+ #print-proposal .print-heading{display:flex;align-items:center;justify-content:space-between;padding-bottom:12pt;border-bottom:1px solid #9b6850}
+ #print-proposal .print-heading b{font-size:17pt;letter-spacing:2pt}
+ #print-proposal .print-heading i{font:italic 13pt Georgia;color:#844123}
+ #print-proposal .quote-card{padding:0;margin-top:20pt;border:0}
+ #print-proposal .quote-table-scroll{overflow:visible}
+ #print-proposal .quote-table{width:100%;font-size:10pt;table-layout:fixed}
+ #print-proposal .quote-table :is(th,td){padding:8pt 5pt}
+ #print-proposal th:first-child{width:44%}
+ #print-proposal th:nth-child(2){width:10%}
+ #print-proposal :is(tr,.quote-totals,.admin-detail-head,.quote-accepted){break-inside:avoid}
+ #print-proposal :is(.quote-terms,p,dd,dt){font-size:10pt;line-height:1.5}
+ #print-proposal .print-contact{border-top:1px solid #9b6850;padding-top:12pt;margin-top:20pt;color:#72452d}
+}

@@ -9,7 +9,20 @@ import {initAdminQuotes} from './admin-quotes.js';
 import {portalRequest,esc,badge,dateLabel,messageCards,portalArrow} from './portal-ui.js';
 import {serviceStatuses} from './portal-data.js';
 
-const api=(action,params={},data)=>portalRequest('/api/admin?'+new URLSearchParams({action,...params}),data?{method:'POST',body:JSON.stringify(data)}:{});
+async function api(action,params={},data){
+ try{
+  return await portalRequest('/api/admin?'+new URLSearchParams({action,...params}),data?{method:'POST',body:JSON.stringify(data)}:{});
+ }catch(error){
+  if(error.status===401&&action!=='session'&&action!=='login'){
+   const app=document.getElementById('admin-app');
+   if(app?.querySelector('.admin-shell')){
+    app.innerHTML='<section class="panel"><h1>Sesión finalizada</h1><p role="alert">Vuelve a entrar para consultar la información del equipo.</p><a class="button light" href="/admin">Iniciar sesión</a></section>';
+    app.querySelector('a').focus();
+   }
+  }
+  throw error;
+ }
+}
 const workspaceViews=[['requests','Solicitudes'],['sales','Comercial'],['agenda','Agenda y tareas'],['finance','Mis ganancias'],['content','Contenido'],['staff','Equipo']];
 const statusOptions=selected=>serviceStatuses.map(({id,label})=>`<option value="${id}" ${id===selected?'selected':''}>${label}</option>`).join('');
 const emptyDetail='<div class="admin-detail-empty"><h2>Selecciona una solicitud</h2><p>Abre un pedido o ticket de la bandeja para ver su información, responder o preparar una propuesta.</p></div>';
@@ -369,7 +382,7 @@ export async function initAdmin({demo=false}={}){
      quotesLoaded=true;
      const box=detail.querySelector('#admin-quotes');
      box.textContent='Cargando propuestas…';
-     initAdminQuotes(box,{request,reference,isBusiness:entry.product_key?.endsWith('--business'),actor,canConfirmPayment:canAccess(profile,'payments'),onChange:async()=>{
+     initAdminQuotes(box,{request,reference,entry,isBusiness:entry.product_key?.endsWith('--business'),actor,canConfirmPayment:canAccess(profile,'payments'),onChange:async()=>{
       const fresh=await request('detail',{reference});
       entry.version=fresh.entry.version;
       await load();

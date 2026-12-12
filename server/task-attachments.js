@@ -14,7 +14,7 @@ export function taskFileStorage(origin,headers,fetcher){
  const base=origin+'/storage/v1';
  async function request(path,body,method='POST'){
   let response;
-  try{response=await fetcher(base+path,{method,headers,body:JSON.stringify(body),signal:AbortSignal.timeout(8000)});}
+  try{response=await fetcher(base+path,{method,redirect:'error',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(8000)});}
   catch{fail('No pudimos conectar con el almacenamiento de archivos. Inténtalo de nuevo.',503);}
   if(response.status===404&&method==='DELETE')return null;
   if(!response.ok){

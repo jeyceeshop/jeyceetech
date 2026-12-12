@@ -45,9 +45,11 @@ export function normalizeServiceDetails(product,raw,{required=true}={}){
  return result;
 }
 export function projectBriefContent(product,data){
+ if(data.advisoryReview!==undefined&&data.advisoryReview!=='request')throw Error('Revisa la solicitud de crédito de asesoría.');
  if(data.briefVersion!==undefined&&data.briefVersion!==1)throw Error('Actualiza la página para completar el brief.');
  const structured=data.briefVersion===1||data.serviceDetails!==undefined;
  const answers=normalizeServiceDetails(product,data.serviceDetails,{required:structured});
  const lines=briefProfile(product).fields.filter(field=>answers[field.id]!==undefined).map(field=>field.label+': '+(Array.isArray(answers[field.id])?answers[field.id].join(', '):answers[field.id]));
- return String(data.brief||'').trim()+(lines.length?'\n\nDETALLES DEL SERVICIO\n'+lines.join('\n'):'');
+ const credit=data.advisoryReview==='request'?'\n\nSOLICITUD DE CRÉDITO DE ASESORÍA\nPendiente de verificar el pago y la disponibilidad antes de aplicar el crédito una sola vez.':'';
+ return String(data.brief||'').trim()+credit+(lines.length?'\n\nDETALLES DEL SERVICIO\n'+lines.join('\n'):'');
 }

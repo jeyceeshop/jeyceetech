@@ -19,7 +19,7 @@ const origin='http://127.0.0.1:5198';
 const output=process.env.JC_SCREENSHOTS;
 const mail=[],errors=[],violations=[];
 const axePath=createRequire(import.meta.url).resolve('axe-core/axe.min.js');
-const {db,pg}=await workspaceFixture();
+const {db,pg,call,owner}=await workspaceFixture();
 // This process is disposable. Never read deployment credentials or contact a remote host.
 process.env.SUPABASE_URL=env.SUPABASE_URL;
 process.env.SUPABASE_SERVICE_ROLE_KEY=env.SUPABASE_SERVICE_ROLE_KEY;
@@ -53,8 +53,9 @@ async function routeLab(route){
  const req=route.request(),url=new URL(req.url()),path=url.pathname;
  try{
   assert.equal(url.origin,origin);
+  if(path==='/test-only-axe.js')return route.fulfill({path:axePath,contentType:'application/javascript'});
   const headers={'cache-control':'no-store'};
-  for(const rule of rules)if(['/(.*)',path].includes(rule.source)){
+  for(const rule of rules)if(['/(.*)',path].includes(rule.source)||rule.source==='/admin/:path*'&&(path==='/admin'||path.startsWith('/admin/'))){
    for(const h of rule.headers)headers[h.key.toLowerCase()]=h.value;
   }
   const handler=api[path]||(indexablePaths.includes(path)?site:null);
@@ -64,7 +65,7 @@ async function routeLab(route){
     json(value){headers['content-type']='application/json';body=JSON.stringify(value);},send(value){body=value;}};
    const query=handler===site?{route:path}:Object.fromEntries(url.searchParams);
    await handler({method:req.method(),query,body:req.postDataJSON(),headers:{host:url.host,...await req.allHeaders()}},res);
-   if(status>=400&&!(path==='/api/admin'&&status===401&&query.action==='session')){
+   if(status>=400&&!(path==='/api/admin'&&status===401&&['session','sales'].includes(query.action))){
     errors.push(path+' '+(query.action||'')+' '+status+' '+body.slice(0,130));
    }
    await route.fulfill({status,headers,body});
@@ -81,13 +82,15 @@ async function pageAt(width){
  const page=await context.newPage();
  page.setDefaultTimeout(6000);
  page.on('pageerror',err=>errors.push(err.message));
+ page.on('console',msg=>{if(msg.text().startsWith('CSP:'))errors.push(msg.text());});
+ await page.addInitScript(()=>document.addEventListener('securitypolicyviolation',e=>console.warn('CSP:'+e.effectiveDirective)));
  page.on('dialog',dialog=>dialog.accept());
  return page;
 }
 async function snapshot(p,name){
  await p.evaluate(()=>document.fonts.ready);
  const initial=p.viewportSize();
- await p.addScriptTag({path:axePath});
+ await p.addScriptTag({url:origin+'/test-only-axe.js'});
  for(const width of [390,768,1440]){
   await p.setViewportSize({width,height:width===390?844:960});
   await p.evaluate(()=>new Promise(requestAnimationFrame));
@@ -100,7 +103,7 @@ async function snapshot(p,name){
    if(findings.length)violations.push([name,width,findings]);
   }
   if(output){
-   const selector={estimate:'#cotizador',tracking:'#tracking-result',sales:'#admin-sales-panel',home:'.home-hero'}[name];
+   const selector={estimate:'#cotizador',tracking:'#tracking-result',sales:'#admin-sales-panel',home:'.home-hero',reviews:'.review-banner',checkout:'#checkout-form',agenda:'#admin-agenda-panel',finance:'#admin-finance-panel',inbox:'#admin-requests-panel',login:'#admin-app',contact:'#request-form',support:'#request-form'}[name];
    await p.evaluate(sel=>sel?document.querySelector(sel).scrollIntoView({block:'start'}):scrollTo(0,0),selector);
    await p.screenshot({path:output+'/'+name+'-'+width+'.jpg',quality:91,animations:'disabled'});
   }
@@ -199,14 +202,24 @@ try{
  for(const field of await buyer.locator('#service-brief input[required]:not([type=checkbox]),#service-brief textarea[required]').all())await field.fill('Inicio, catálogo y contacto');
  for(const field of await buyer.locator('#service-brief select[required]').all())await field.selectOption({index:1});
  for(const group of await buyer.locator('#service-brief fieldset').all())await group.locator('input').first().check();
+ await buyer.check('#checkout-form [name=advisoryReview]');
+ assert.match(await buyer.innerText('#advisory-note'),/511/);
+ await snapshot(buyer,'checkout');
  await buyer.check('#checkout-form [name=privacy]');
  await submit(buyer,'#checkout-form');
  await buyer.waitForSelector('#brief-whatsapp');
  const reference=decodeURIComponent(await buyer.getAttribute('#brief-whatsapp','href')).match(/JC-\d+/)[0];
- console.log('OK · cotizador, presupuesto, plan, WhatsApp y solicitud '+reference);
+ const savedOrder=(await pg.query("select price,content from public.portal_entries where kind='order'")).rows[0];
+ assert.equal(Number(savedOrder.price),531);
+ assert.match(savedOrder.content,/SOLICITUD DE CRÉDITO/);
+ console.log('OK · cotizador, crédito solicitado sin descontar, plan, WhatsApp y solicitud '+reference);
  await team.goto(origin+'/admin');
+ await team.waitForSelector('#admin-pin-login input[name=pin]');
+ await snapshot(team,'login');
  await team.fill('#admin-pin-login input[name=pin]','074926');
  await team.click('#admin-pin-login [type=submit]');
+ await team.waitForSelector('#admin-list [data-reference]');
+ await snapshot(team,'inbox');
  await team.click('#tab-sales');
  await team.waitForSelector('[data-record]');
  assert.equal(await team.locator('.sales-row').count(),1);
@@ -217,6 +230,7 @@ try{
  assert.equal(await editor.locator('[name=kind]').inputValue(),'follow_up');
  await editor.locator('[type=submit]').click();
  await editor.waitFor({state:'hidden'});
+ await snapshot(team,'agenda');
  await team.click('#tab-sales');
  await team.waitForSelector('[data-record]');
  assert.match(await team.innerText('.sales-row'),/Seguimiento/);
@@ -224,7 +238,14 @@ try{
  await team.click('[data-detail-view=quotes]');
  await team.click('[data-new-quote]');
  await team.fill('.quote-editor [name=deliveryTime]','15 días hábiles');
+ assert.equal(Number(await team.inputValue('.quote-editor [name=unitPrice]')),531);
+ assert.match(await team.inputValue('.quote-editor [name=title]'),/Desarrollo web · Pro/);
+ assert.match(await team.innerText('.quote-editor .portal-warning'),/Crédito de asesoría/);
+ await team.fill('.quote-editor [name=unitPrice]','0.50');
+ await team.fill('.quote-editor [name=tax]','7');
+ assert.match(await team.innerText('.quote-editor [data-total]'),/0\.54/);
  await team.fill('.quote-editor [name=unitPrice]','531');
+ await team.fill('.quote-editor [name=tax]','0');
  await team.click('.quote-editor [type=submit]');
  await team.click('[data-send]');
  await team.waitForSelector('[data-withdraw]');
@@ -235,12 +256,25 @@ try{
  await buyer.waitForSelector('#tracking-lookup [type=submit]:enabled');
  await submit(buyer,'#tracking-lookup');
  await buyer.waitForSelector('[data-jump="tracking-verify"]');
+ assert.equal(await buyer.locator('[data-print-quote]').count(),0);
+ assert.doesNotMatch(await buyer.innerText('#tracking-summary'),/Desarrollo web|Sin definir|531/);
  assert.equal(await buyer.locator('#tracking-quotes .quote-card').count(),0);
  await buyer.click('[data-jump="tracking-verify"]');
  await buyer.fill('#tracking-verify [name=contact]','cliente@example.test');
  await submit(buyer,'#tracking-verify');
  await buyer.waitForSelector('.quote-decision [type=submit]:enabled');
  await snapshot(buyer,'tracking');
+ await buyer.evaluate(()=>{window.print=()=>{};});
+ await buyer.click('[data-print-quote]');
+ await buyer.emulateMedia({media:'print'});
+ const paper=await buyer.innerText('body');
+ assert.match(paper,/COT-0001/);
+ assert.match(paper,/531/);
+ assert.doesNotMatch(paper,/cliente@example.test|Historial y conversación|Confirmar respuesta|Cerrar consulta/);
+ if(output)await buyer.pdf({path:output+'/propuesta-ficticia.pdf',format:'A4',margin:{top:'12mm',bottom:'12mm',left:'12mm',right:'12mm'}});
+ await buyer.evaluate(()=>dispatchEvent(new Event('afterprint')));
+ assert.equal(await buyer.locator('#print-proposal').count(),0);
+ await buyer.emulateMedia({media:'screen'});
  await buyer.click('[data-jump="tracking-message"]');
  await buyer.fill('#tracking-message textarea','Gracias, recibí la propuesta.');
  await submit(buyer,'#tracking-message');
@@ -258,6 +292,8 @@ try{
  await buyer.getByRole('button',{name:'Actualizar estado'}).click();
  await buyer.waitForSelector('.tracking-offer :text("Pago confirmado")');
  await buyer.click('#tracking-change');
+ await buyer.getByRole('button',{name:'Olvidar en este navegador'}).click();
+ assert.equal(await buyer.evaluate(()=>localStorage.getItem('jeycee-order-numbers-v1')),null);
  assert.equal(await buyer.inputValue('#tracking-lookup [name=contact]'),'');
  assert.equal(await buyer.locator('.quote-card').count(),0);
  console.log('OK · consulta, verificación, mensajes, aceptación, pago simulado, actualización y cierre');
@@ -271,6 +307,7 @@ try{
   await buyer.fill('#request-form [name=name]',support?'Caso de soporte':'Cliente de muestra');
   await buyer.fill('#request-form [name=email]','ejemplo@example.test');
   await buyer.fill('#request-form [name=message]','Necesito más información de este servicio.');
+  await snapshot(buyer,support?'support':'contact');
   await buyer.check('#request-form [name=privacy]');
   await submit(buyer,'#request-form');
   await buyer.waitForSelector('#request-result');
@@ -289,21 +326,79 @@ try{
  await team.waitForSelector('.cms-form');
  await team.click('#tab-finance');
  await team.waitForSelector('[data-finance-add]:enabled');
+ await snapshot(team,'finance');
+ await team.click('[data-finance-add]');
+ const movement=team.locator('#admin-finance-panel dialog[open] form');
+ await movement.locator('[name=title]').fill('Ingreso de prueba');
+ await movement.locator('[name=amount]').fill('38.15');
+ await movement.locator('[type=submit]').click();
+ await team.waitForSelector('[data-finance-status]:text("Movimiento guardado")');
+ assert.match(await team.innerText('[data-finance-content]'),/38\.15/);
+ await team.click('[data-entry]');
+ await team.click('[data-finance-delete]');
+ await team.waitForSelector('[data-finance-status]:text("Movimiento eliminado")');
+ assert.doesNotMatch(await team.innerText('[data-finance-content]'),/Ingreso de prueba/);
+ const member=await call('staff-create',owner.cookie,{name:'Diseño de prueba',title:'Diseño',permissions:['agenda'],pin:'582964',confirmPin:'582964'});
+ assert.equal(member.code,200);
+ await team.click('[data-team-payment]');
+ const payment=team.locator('#admin-finance-panel dialog[open] form');
+ await payment.locator('[name=staffId]').selectOption(member.data.profile.id);
+ assert.equal(await payment.locator('[name=paymentType]').inputValue(),'manual');
+ await payment.locator('[name=title]').fill('Diseño gráfico sin tarea');
+ await payment.locator('[name=amount]').fill('38');
+ await payment.locator('[type=submit]').click();
+ await team.waitForSelector('[data-finance-status]:text("Pago registrado")');
+ const staff=await pageAt(390);
+ await staff.goto(origin+'/admin');
+ await staff.fill('#admin-pin-login input[name=pin]','582964');
+ await staff.click('#admin-pin-login [type=submit]');
+ await staff.click('#tab-finance');
+ assert.equal(await staff.locator('#tab-sales,#tab-staff,#tab-requests,#tab-content,[data-team-payment],[data-finance-add]').count(),0);
+ await staff.waitForSelector('[data-finance-content] :text("Diseño gráfico sin tarea")');
+ assert.match(await staff.innerText('[data-finance-content]'),/38\.00/);
+ await staff.click('#admin-logout');
+ await staff.waitForSelector('#admin-pin-login input[name=pin]');
+ await staff.context().close();
+ await team.click('[data-manual-payment]');
+ await team.click('[data-remove-manual]');
+ await team.waitForSelector('[data-finance-status]:text("Pago eliminado")');
+ console.log('OK · pago directo ficticio, visibilidad del empleado y retiro del registro de prueba');
  await team.click('#tab-staff');
  await team.waitForSelector('[data-team-content] :text("Dirección de prueba")');
+ const otherTab=await team.context().newPage();
+ await otherTab.goto(origin+'/admin');
+ await otherTab.click('#tab-sales');
+ await otherTab.waitForSelector('.sales-row');
  await team.click('#admin-logout');
  await team.waitForSelector('#admin-pin-login input[name=pin]');
+ await otherTab.click('#admin-sales-panel [data-refresh]');
+ await otherTab.waitForSelector('h1:text("Sesión finalizada")');
+ assert.equal(await otherTab.locator('.admin-shell').count(),0);
+ await otherTab.close();
  await buyer.goto(origin+'/resenas');
  await buyer.waitForSelector('#review-form button:text("Enviar reseña para revisión")');
  await buyer.fill('#review-form [name=author]','Prueba local');
  await buyer.fill('#review-form [name=text]','Ensayo de moderación en base desechable.');
+ assert.equal(await buyer.locator('#review-form [name=rating]:checked').count(),0);
+ await buyer.locator('#review-form [name=rating][value="3"] + span').click();
  await buyer.check('#review-form .checkbox input');
+ await snapshot(buyer,'reviews');
  await submit(buyer,'#review-form');
  await buyer.waitForSelector('#review-form [role=status]:text("Reseña recibida")');
- assert.equal((await pg.query('select status from public.reviews')).rows[0].status,'pending');
+ assert.deepEqual((await pg.query('select status,rating from public.reviews')).rows[0],{status:'pending',rating:3});
+ await buyer.route('**/api/reviews',r=>r.fulfill({status:503,json:{configured:false}}));
+ await buyer.reload();
+ await buyer.waitForSelector('#review-list a[href^="mailto:"]');
+ assert.equal(await buyer.locator('#review-form').isVisible(),false);
+ await buyer.route('**/api/content',r=>r.fulfill({status:503,json:{error:'Sin catálogo de prueba'}}));
+ await buyer.goto(origin+'/checkout?plan=desarrollo-web--pro');
+ await buyer.waitForSelector('main [role=alert]');
+ assert.equal(await buyer.locator('#checkout-form,#order-summary').count(),0);
+ assert.equal(await buyer.locator('main a[href^="https://wa.me/"]').count(),1);
+ console.log('OK · impresión aislada, alta y baja de movimiento, sesión caducada, contingencia de catálogo y reseñas');
  console.log('OK · filtros, contenido, finanzas, directorio, cierre de sesión y moderación local');
  assert.equal(mail.filter(m=>m==='smtp').length,3);
- assert.deepEqual(violations,[]);
+ if(violations.length)throw Error('Accessibility or presentation failures: '+JSON.stringify(violations).slice(0,1800));
  assert.deepEqual(errors,[]);
  console.log('OK · contacto comercial, soporte separado, conversión, importes, 84 combinaciones, 0 salidas de red');
 }catch(err){

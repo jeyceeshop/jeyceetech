@@ -16,6 +16,6 @@ export function applyContent(snapshot={version:0,content:defaultContent()}){
 }
 export async function initializeContent(path){
  if(path.startsWith('/admin'))return applyContent({version:0,content:defaultContent()});
- try{const response=await fetch('/api/content',{cache:'no-store',headers:{Accept:'application/json'}});if(response.status===404)return applyContent({version:0,content:defaultContent()});const snapshot=await response.json();if(!response.ok)throw Error(snapshot.error||'No pudimos actualizar la información del sitio.');return applyContent(snapshot);}
+ try{const response=await fetch('/api/content',{cache:'no-store',headers:{Accept:'application/json'}});if(response.status===404&&import.meta.env?.DEV)return applyContent({version:0,content:defaultContent()});const snapshot=await response.json();if(!response.ok)throw Error(snapshot.error||'No pudimos actualizar la información del sitio.');return applyContent(snapshot);}
  catch(error){applyContent({version:0,content:defaultContent()});return {version:0,unavailable:true,error:error.message};}
 }

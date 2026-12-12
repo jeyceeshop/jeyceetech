@@ -62,6 +62,11 @@ export function makeTrackingHandler({env=process.env,store}={}){return async fun
   const quotes=verifiedContact&&db.quotes?(await db.quotes(reference)).filter(q=>q.sent_at&&q.status!=='draft').map(publicQuote):[];
   const expires=String(Date.now()+subscriptionLifetime);
   const subscription=data.action==='lookup'&&verifiedContact?{refreshToken:expires+'.'+refreshSignature(entry,expires,secret)}:{};
-  return send(200,{...subscription,quotes,quoteContactRequired:!verifiedContact&&!!(entry.email||entry.phone),entry:publicEntry(updated),conversationAvailable,contactRequired:needsContact&&!verifiedContact&&!!(entry.email||entry.phone),messages});
+  // A short number grants status only. Require contact verification for project details.
+  const summary=publicEntry(updated);
+  const statusOnly=needsContact&&!verifiedContact;
+  const visible=statusOnly?{reference:summary.reference,status:summary.status}:summary;
+  if(statusOnly)delete messages[0].created_at;
+  return send(200,{...subscription,quotes,quoteContactRequired:!verifiedContact&&!!(entry.email||entry.phone),entry:visible,conversationAvailable,contactRequired:needsContact&&!verifiedContact&&!!(entry.email||entry.phone),messages});
  }catch(error){if(error.retryAfter)res.setHeader('Retry-After',String(error.retryAfter));return send(error.status||503,{error:error.status&&error.status!==503?error.message:'No pudimos consultar el seguimiento. Inténtalo de nuevo más tarde.'});}
 };}

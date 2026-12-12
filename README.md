@@ -18,7 +18,7 @@ npm run build
 npm run preview -- --port 4173
 ```
 
-El build compila los recursos, genera 48 documentos HTML completos y audita sus metadatos, sitemap, enlaces y recursos. Publicar `dist/` en Vercel con URLs limpias; las rutas desconocidas deben devolver el 404 real. El servidor de desarrollo y Vite preview no sustituyen las funciones de Vercel. La navegación, menú móvil, 21 páginas de servicios y descarga de brief funcionan sin servicios externos. Contáctanos envía directamente mediante la función SMTP de Vercel, sujeta a configurar las credenciales. El brief del checkout abre una solicitud por WhatsApp con mensaje preparado.
+El build genera 49 documentos HTML y verifica 39 URL públicas, metadatos, sitemap y recursos. Vercel entrega las rutas públicas mediante `api/site.js`, además de los documentos estáticos y las funciones transaccionales. Vite y el servidor de vista previa por sí solos no simulan dichas funciones. Para ensayar el recorrido sin red usa `npm test` y `npm run test:browser` con Chromium. Consulta el [informe de preparación y los controles pendientes](docs/preparacion.md).
 
 El símbolo SVG es una recreación vectorial de la referencia aportada; reemplazar `public/mark.svg` por el archivo oficial cuando esté disponible. Imagen de portada original generada para este diseño. No se incluyen reseñas, cifras ni clientes inventados. DM Sans y Manrope se sirven localmente con sus licencias OFL y fuentes de respaldo del dispositivo. La portada usa WebP optimizado y las vistas previas sociales un JPEG de 1200 × 675.
 
@@ -29,17 +29,17 @@ El símbolo SVG es una recreación vectorial de la referencia aportada; reemplaz
 - `/checkout?plan=productos-digitales--vip`: selección de plan/servicio y preparación de solicitud. El resumen no acredita pago ni es factura fiscal.
 - `/quienes-somos`, `/facturacion`, `/soporte`, `/resenas`, `/preguntas-frecuentes`, `/terminos`, `/privacidad`.
 
-Los datos generales y niveles se editan en `src/catalog.js`; las descripciones ampliadas y los 84 alcances en `src/premium.js`. Los 63 precios y 21 valores Business a cotización se centralizan en `src/pricing.js`. Cada nivel describe su propio alcance, sin sumar automáticamente los niveles anteriores. Los botones Contactar abren un mailto a business@jeycee.shop con el servicio y nivel seleccionados; el visitante debe confirmar el envío. Los plazos y el alcance se confirman por proyecto. Se muestra el precio base de cada plan en el servicio, el selector de solicitud y el resumen descargable; Business muestra «A cotización». Impuestos aplicables, extras y costos de terceros se confirman antes de contratar. En el inicio y las tarjetas generales, «Desde» es el mínimo del nivel entre los servicios; no promete el mismo precio para todas las especialidades. Falta razón social y RUC/DV del emisor para completar la información fiscal.
+El catálogo inicial procede de `src/catalog.js`, `src/premium.js` y `src/pricing.js`. El contenido publicado en el gestor prevalece cuando está habilitado. El cotizador en `/servicios#cotizador` usa los mismos 84 alcances y conserva la periodicidad. El enlace de un plan no contiene el presupuesto. La solicitud parte de la tarifa vigente y la propuesta especifica plazos, impuestos, extras y terceros. Confirmar la razón social y RUC/DV del emisor antes de publicar.
 
-La navegación principal contiene Quiénes somos, Servicios (mega menú), Planes premium, Reseñas y el botón Contáctanos. Facturación permanece accesible en el pie de página. El menú se colapsa hasta 1024px y permite cierre con Escape, clic fuera y selección de enlace. La paleta usa naranja melocotón pastel con fondos cálidos y la imagen principal se armoniza mediante un filtro CSS, conservando el archivo original.
+La navegación separa Servicios, Portafolio, Quiénes somos y Contacto del acceso a clientes. Facturación y planes siguen disponibles en el sitio. El menú se colapsa hasta 1024 px y permite cierre con Escape. La identidad visual usa melocotón sobre fondos cálidos.
 
 ## Contacto y Yappy
 
-Ventas y cotizaciones: `business@jeycee.shop`. Soporte: `support@jeycee.shop`. Privacidad y contacto general: `hello@jeycee.shop`. Yappy: `6827-4965`. Contáctanos utiliza la función SMTP de Vercel cuando está configurada. El brief del checkout abre WhatsApp; las postulaciones conservan sus enlaces de correo manuales. Con `PORTAL_ENABLED=true`, pedidos y tickets se registran en Supabase siguiendo la guía del portal al final de este documento; en modo correo no se crea un registro central. El flujo Yappy es manual: confirmar beneficiario, alcance y monto final antes de transferir; la agencia verifica el pago. No hay integración comercial/API de Yappy, lectura bancaria, captura de tarjetas ni emisión fiscal.
+Ventas y cotizaciones: `business@jeycee.shop`. Soporte: `support@jeycee.shop`. Privacidad y contacto general: `hello@jeycee.shop`. Yappy: `6827-4965`. Contáctanos utiliza la función SMTP de Vercel cuando está configurada. El checkout ofrece acceso a WhatsApp después de registrar la solicitud; las postulaciones conservan sus enlaces de correo manuales. Con `PORTAL_ENABLED=true`, pedidos y tickets se registran en Supabase siguiendo la guía del portal al final de este documento; en modo correo no se crea un registro central. El flujo Yappy es manual: confirmar beneficiario, alcance y monto final antes de transferir; la agencia verifica el pago. No hay integración comercial/API de Yappy, lectura bancaria, captura de tarjetas ni emisión fiscal.
 
 ## Reseñas compartidas (integración pendiente de credenciales)
 
-En ausencia de base de datos, el modo está identificado como prueba local, no reseñas públicas ni calificación de la agencia. Las cinco estrellas son un objetivo visual y la selección inicial del formulario, no un promedio ni una calificación de clientes.
+Las reseñas requieren elegir una valoración de 1 a 5. Solo se publican las aprobadas. Si el servicio está fuera de línea la versión compilada ofrece contacto privado. El formulario de prueba local solo se activa en desarrollo.
 
 Para habilitar reseñas públicas en Vercel:
 
@@ -49,7 +49,7 @@ Para habilitar reseñas públicas en Vercel:
 4. Moderar desde Supabase cambiando `status` a `approved` o `rejected`. No seleccionar opiniones por su puntuación. Eliminar datos a petición del autor mediante el correo de privacidad.
 5. Configurar protección de abuso/rate limiting en Vercel para tráfico público significativo. El honeypot y la validación del servidor son medidas básicas, no verificación de identidad ni de compra.
 
-Los visitantes no escriben directamente en la tabla y RLS está habilitado sin acceso público. `service_role` se usa exclusivamente en la función de servidor. No hay dashboard de administración con autenticación en esta entrega.
+La función de servidor usa `service_role` y RLS mantiene las tablas privadas. El panel administrativo de Jey Cee y la moderación de reseñas de Supabase son operaciones diferentes.
 
 Pruebas de contrato/validación de la API (sin llamar servicios reales): `node --test tests/reviews.test.js`. La conexión real a Supabase requiere configuración y no se ha verificado sin credenciales. El servidor Vite no ejecuta funciones Vercel; el modo local sigue operativo.
 
@@ -82,7 +82,7 @@ El inicio muestra nueve servicios destacados con acceso al catálogo completo. E
 
 ## Página de contacto y envío directo
 
-El botón principal abre `/contacto`. «¿Cómo podemos ayudarte?» es un desplegable con diez áreas; admite `?tipo=soporte&servicio=desarrollo-web` para preselección. Al pulsar Enviar mensaje, se validan campos y antispam y se realiza un POST a `/api/contact`. No se genera un borrador para reenviar ni se abre el correo del cliente.
+La portada ofrece cotizar por WhatsApp y calcular la inversión. En `/contacto` hay diez motivos y se admite `?tipo=soporte&servicio=desarrollo-web` para preselección. El envío valida campos, consentimiento y antispam mediante `/api/contact`.
 
 La función de Vercel usa SMTP con Nodemailer y TLS verificado. Asigna una referencia y usa únicamente destinatarios permitidos por el área. El remitente es el buzón autenticado y Reply-To es el cliente. En modo correo solo devuelve `sent: true` cuando SMTP acepta el destinatario; un error conserva los datos en pantalla y no muestra éxito. En modo correo no hay base de datos de tickets ni seguimiento de estados. El portal activado añade almacenamiento, seguimiento por número y un intento de confirmación al visitante; en ese modo la respuesta exitosa indica que el registro quedó guardado, aunque SMTP falle.
 
@@ -151,17 +151,17 @@ Las pruebas generan MIME sin envío real, comprueban alternativas HTML/texto, im
 
 Cada tarjeta de plan muestra primero **Preparar un brief**, con enlace a `/checkout?plan=<servicio>--<nivel>`, y debajo **Cotizar por WhatsApp**. Las tarjetas generales enlazan a `/checkout?nivel=<nivel>` sin asumir un servicio. Los 84 planes conservan alcance y precio. Los botones de cotización de planes, resumen y tabla Business abren el número oficial **+507 6091-3544** mediante `https://wa.me/50760913544` con un texto contextual; no se dirigen por correo.
 
-`src/whatsapp.js` centraliza el número, mensajes y aviso de privacidad/pagos. `src/brief.js` valida y prepara un brief con servicio, nivel, precio vigente, crédito de asesoría solicitado (por verificar), contacto básico y objetivo del proyecto. Tras el antispam, **Solicitar por WhatsApp** abre una ventana con el mensaje; queda un botón visible por si el navegador bloquea la apertura. El cliente confirma el envío en WhatsApp. No hay WhatsApp Business API, envío automático, orden confirmada ni pago verificado. El estado se invalida al editar el formulario.
+`src/whatsapp.js` centraliza el número de contacto y los mensajes. El checkout registra por `/api/orders`. La confirmación ofrece un enlace a WhatsApp con la referencia. El usuario confirma el mensaje en su aplicación. Los mensajes externos no se importan al portal.
 
 El brief solicita nombre y objetivo; correo y empresa son opcionales. Se retiraron los campos fiscales y bancarios de ese flujo para no enviarlos a WhatsApp. Si se requieren datos fiscales se coordinan por un canal oficial. El aviso indica no compartir datos confidenciales y que el **único medio de pago es Yappy** (6827-4965), coordinado por el WhatsApp oficial o correos de dominio exacto **@jeycee.shop**. WhatsApp (6091-3544) y Yappy (6827-4965) son números distintos con funciones distintas. El formulario de Contáctanos sigue enviando por SMTP con su diseño HTML y no cambia de destinatarios.
 
 ## Pedidos numerados en el brief
 
-Al solicitar por WhatsApp se muestra **Pedido creado** y un número de solicitud. En el portal con el contador instalado se usa JC-0001, JC-0002…; las referencias largas de versiones anteriores se siguen admitiendo. El mismo número se incluye en el texto de WhatsApp. La interfaz aclara que se creó en el dispositivo y sigue pendiente de enviar/confirmar por la agencia; no acredita recepción, contrato ni pago. Repetir la solicitud sin cambiar el contenido conserva el número durante la sesión. Una nueva combinación de datos/plan genera otro número.
+Una solicitud recibida recibe una referencia. Con el contador instalado se usa JC-0001, JC-0002… y se conservan las consultas de referencias antiguas.
 
-Se guardan como máximo 20 referencias en localStorage, con número, clave del servicio, fecha, precio estimado y cupón; nunca nombre, correo, empresa ni brief. Al recargar se informa la última referencia. Si el almacenamiento está bloqueado, se conserva la solicitud en memoria y se avisa al cliente para que copie el número. El portal activado añade registro central en Supabase y estados manuales. WhatsApp no sincroniza estados automáticamente. Sin el portal, las referencias siguen siendo metadatos locales de la notificación por correo.
+El navegador guarda en `localStorage` únicamente la última referencia corta nueva. El cliente puede olvidarla desde el formulario o Seguimiento. El control también elimina los registros guardados por versiones anteriores del sitio en esa clave.
 
-Se retiró la casilla de asesoría pagada y el crédito automático de este flujo. La política comercial de asesoría de $20 se mantiene en sus secciones, para confirmar directamente con la agencia.
+La casilla de asesoría envía una solicitud de revisión. El servidor conserva el precio de catálogo con la promoción. El equipo debe verificar el abono y su uso previo, y documentar cualquier ajuste en la propuesta.
 
 Se retiró el sistema de cupones. El brief ya no solicita códigos ni registra emails para promociones. El servidor rechaza códigos enviados desde versiones antiguas del formulario. El descuento de lanzamiento del 10% se calcula desde las tarifas regulares del catálogo.
 
@@ -173,19 +173,19 @@ Los campos esenciales se validan con opciones de orientación o «por definir» 
 
 Al cambiar de plan del mismo servicio se conservan las respuestas. Al cambiar de especialidad se recuerda el borrador de cada una solo en memoria durante esa visita; el envío incluye únicamente las respuestas del servicio actual. No se guardan respuestas personales en localStorage ni sessionStorage. El nuevo formulario envía `briefVersion: 1` y `serviceDetails`; las solicitudes antiguas sin esos campos siguen aceptando su brief general.
 
-Los detalles se añaden al texto del brief guardado en `portal_entries.content`, al correo HTML/texto para business y al mensaje de WhatsApp, sin publicar el brief del pedido en el seguimiento por número. También forman parte de la huella de idempotencia: un reintento no debe sobrescribir otro contenido. No requiere SQL, variables nuevas ni cambios en Supabase. Esquemas y validación: `src/brief-schema.js`; formulario: `src/brief-fields.js`; estilos: `src/brief-fields.css`.
+El servidor añade las respuestas de la especialidad al contenido del brief, el correo y la huella para evitar duplicados. El enlace de la pantalla final de seguimiento comparte solo la referencia. La validación está en `src/brief-schema.js` y los controles en `src/brief-fields.js`.
 
 ## Pantalla final del pedido
 
-En modo correo, después de validar y crear el pedido, todo el contenido del checkout (intro, aviso, formulario y resumen) se sustituye por tres elementos: **Pedido creado**, número y **Seguir pedido en WhatsApp**. El botón abre WhatsApp con el mensaje completo; no se abre una ventana automáticamente al crear. Para otro pedido se vuelve al catálogo y se elige de nuevo un servicio/plan.
+Tras registrar la solicitud, el cliente ve **Solicitud recibida**, su referencia y la acción de WhatsApp. Si el portal está habilitado también ve el enlace de Seguimiento.
 
-La confirmación conserva únicamente número, clave de producto y query de origen en el estado del historial de esa página (sin datos personales). Recargar mantiene la pantalla final, sin reabrir el formulario. Tras recargar, el enlace de WhatsApp usa número y servicio para continuar la consulta; no recupera el brief personal, que no se almacena. Los pedidos nuevos se envían a business@jeycee.shop mediante la API descrita a continuación. La confirmación no acredita lectura, contratación ni pago.
+El historial de esa página conserva la referencia, el modo de portal y la consulta de origen para restaurar la confirmación al recargar.
 
 ## Notificación de pedidos a business@jeycee.shop
 
 La creación de pedidos ahora requiere POST `/api/orders`: valida datos, consentimiento, precio desde el catálogo del servidor y antispam firmado con contexto separado. GET entrega la pregunta firmada. Usa las mismas variables SMTP que Contáctanos; no requiere configuración nueva. El destinatario está fijo en business@jeycee.shop y no puede reemplazarse mediante campos del navegador. La notificación reutiliza la plantilla HTML, imagen CID y alternativa de texto, con número, servicio, plan, importe y brief; Reply-To se añade solo si el cliente indicó correo.
 
-En modo correo, el número se asigna en el servidor y solo se devuelve `created: true` si SMTP acepta business@jeycee.shop. Después la web conserva la confirmación mínima de tres elementos y el enlace a WhatsApp con ese mismo número. Si SMTP falla, se conserva el formulario, se informa del fallo y se renueva la pregunta; no se muestra Pedido creado. El botón se bloquea durante el envío para evitar doble clic. La entrega SMTP no confirma lectura, contratación ni pago. Sin el portal, la notificación queda en el buzón. Con el portal activado, la escritura en Supabase confirma la creación, el correo es una notificación adicional y se entrega también la enlace de seguimiento.
+En modo correo se requiere la aceptación del destinatario por el servidor SMTP. Ante un fallo se conserva el formulario y se renueva la pregunta de control. En modo portal el registro en Supabase confirma la recepción aunque falle el aviso. La entrega al buzón y el pago se verifican aparte.
 
 La creación anterior solo local queda obsoleta para pedidos nuevos. Los metadatos locales continúan sin datos personales. Las confirmaciones antiguas conservadas en el historial no se envían por correo retroactivamente, ni la recarga de una confirmación vuelve a enviar. Las pruebas usan SMTP simulado; las credenciales de producción no están disponibles en esta sesión para enviar una prueba real.
 
@@ -209,13 +209,13 @@ La sección incluye misión, visión y enlaces internos a ambas partes, conserva
 
 `/soporte` permite abrir un ticket con nombre, email, código de país, teléfono, motivo y mensaje; opcionalmente se vincula un pedido. Los datos se validan en el servidor, junto con consentimiento y antispam. Reutiliza los destinatarios existentes: support@ para soporte, orders@ para pagos/facturación y hello@ para consultas generales. Al crearse muestra el número y un enlace a Seguimiento, y oculta el formulario para evitar otra solicitud accidental.
 
-`/seguimiento` permite introducir número y contacto en una sola consulta para abrir la conversación; el contacto es opcional para ver solo el estado. Confirma el email o teléfono original, sin contraseña ni clave adicional. Las respuestas se guardan en Supabase y aparecen en el historial de administración. El equipo responde desde `/admin`, con **nombre y cargo obligatorios** para respuestas y actualizaciones públicas. Cada mensaje conserva su propia firma aunque otra persona continúe después. Las notas internas siguen privadas. Las notificaciones HTML incluyen la firma y el enlace de seguimiento cuando se marca la opción de correo. Los mensajes externos por email o WhatsApp no se sincronizan automáticamente. No hay chat en tiempo real: el cliente consulta o vuelve a enviar un mensaje para actualizar el historial.
+`/seguimiento` permite introducir número y contacto en una sola consulta para abrir la conversación; el contacto es opcional para ver solo el estado. Confirma el email o teléfono original, sin contraseña ni clave adicional. Las respuestas se guardan en Supabase y aparecen en el historial de administración. El equipo responde desde `/admin`, con **nombre y cargo obligatorios** para respuestas y actualizaciones públicas. Cada mensaje conserva su propia firma aunque otra persona continúe después. Las notas internas siguen privadas. Las notificaciones HTML incluyen la firma y el enlace de seguimiento cuando se marca la opción de correo. Los mensajes externos por email o WhatsApp no se sincronizan automáticamente. El seguimiento verificado admite actualización automática firmada y actualización manual.
 
-El acceso administrativo sigue siendo la contraseña del equipo: la firma visible no crea cuentas de empleados ni permite comprobar su identidad individual.
+Con las cuentas individuales activas el personal entra con PIN y la firma procede de su perfil. La contraseña se usa para la activación inicial o en instalaciones antiguas. Revisar la disponibilidad de recuperación antes de desplegar.
 
 ## Administración, tickets y seguimiento
 
-Nuevas rutas: `/admin` (contraseña y sesión de servidor), `/admin/demo` (ejemplo aislado con datos ficticios) y `/seguimiento` (número y antispam). El menú incluye Seguimiento. El portal permite consultar pedidos/tickets, responder, escribir notas internas, cambiar estados, asignar responsables y establecer fechas objetivo.
+`/admin` gestiona solicitudes, propuestas, seguimiento comercial, agenda, finanzas, contenido y equipo según permisos. `/admin/demo` es una simulación independiente. `/seguimiento` sirve al cliente.
 
 Para activar el almacenamiento real ejecuta `database/portal.sql` y configura los secretos de Vercel siguiendo [la guía completa](docs/portal-administracion.md). El código no contiene una contraseña predeterminada ni credenciales de producción. Mientras `PORTAL_ENABLED` esté desactivado, se conserva el envío por correo existente. Al activarlo, las nuevas solicitudes se guardan en Supabase; la confirmación depende de esa escritura y las notificaciones por correo son adicionales. Los registros anteriores no se importan automáticamente.
 
@@ -231,7 +231,7 @@ El estado puede verse con el número y antispam. Para acceder a la conversación
 
 Implementación y pasos de Search Console: [docs/seo-panama.md](docs/seo-panama.md).
 
-- 38 URLs públicas con HTML, título y descripción propios: portada, 21 servicios, catálogo, planes, historia, contacto, FAQ, empleo, cinco rutas de recursos (índice + cuatro guías) y cinco de portafolio (índice + cuatro conceptos).
+- 39 URL públicas con HTML, título y descripción propios. Incluyen 21 servicios y seis páginas de portafolio, con Proyectos Alheir y cuatro conceptos.
 - Datos estructurados de organización, servicios, preguntas visibles, artículos y rutas de navegación, sin reseñas ni ubicaciones inventadas.
 - `/sitemap.xml`, `/robots.txt`, canonical, idioma es-PA y metadatos de vistas previas. Las páginas auxiliares y privadas quedan fuera del sitemap y con noindex.
 - Preguntas específicas de cada servicio en `src/service-seo.js`; guías en `src/resources.js`; metadatos compartidos en `src/seo.js`.

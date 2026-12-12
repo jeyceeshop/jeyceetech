@@ -3,7 +3,7 @@ import {createHmac} from 'node:crypto';
 import {displayReference} from '../src/portal-data.js';
 import {taskFileStorage} from './task-attachments.js';
 export const portalEnabled=env=>typeof env.PORTAL_ENABLED==='string'&&env.PORTAL_ENABLED.trim().toLowerCase()==='true';
-function databaseOrigin(env){try{const url=new URL(String(env.SUPABASE_URL||'').trim());return url.protocol==='https:'&&url.pathname==='/'&&!url.username&&!url.password&&!url.search&&!url.hash?url.origin:null;}catch{return null;}}
+export function databaseOrigin(env){try{const url=new URL(String(env.SUPABASE_URL||'').trim());return url.protocol==='https:'&&url.pathname==='/'&&!url.username&&!url.password&&!url.search&&!url.hash?url.origin:null;}catch{return null;}}
 export function portalConfigurationIssues(env){
  const issues=[];
  if(!portalEnabled(env))issues.push({variable:'PORTAL_ENABLED',code:'NOT_ENABLED',message:'PORTAL_ENABLED: establece el valor true, sin comillas, para activar el portal.'});
@@ -21,7 +21,7 @@ export function makePortalStore(env=process.env,fetcher=fetch){
   const operation=path.startsWith('rpc/')?path.slice(4):path.split('?')[0];
   let response;
   try{
-   response=await fetcher(databaseOrigin(env)+'/rest/v1/'+path,{method,headers:{...headers,...(prefer?{Prefer:prefer}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(12000)});
+   response=await fetcher(databaseOrigin(env)+'/rest/v1/'+path,{method,redirect:'error',headers:{...headers,...(prefer?{Prefer:prefer}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(12000)});
   }catch(cause){
    throw Object.assign(Error('El almacenamiento del portal no está disponible.',{cause}),{
     status:503,storageOperation:operation,storageCode:cause?.name==='TimeoutError'?'TIMEOUT':'CONNECTION'

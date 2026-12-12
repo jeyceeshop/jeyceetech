@@ -82,8 +82,8 @@ function agendaDays(range,totals,today,selected,mode){
  for(let day=range.from;day<=range.to;day=addAgendaDays(day,1)){
   const count=totals.get(day)||0;
   html+=`<button type="button" data-day="${day}" aria-pressed="${day===selected}" ${day===today?'aria-current="date"':''}
-    aria-label="${dateText(day)} · ${count} ${count===1?'actividad':'actividades'}">
-   <span>${Number(day.slice(-2))}</span>${count?`<small aria-hidden="true">${count}</small>`:''}
+    aria-description="${dateText(day)} · ${count} ${count===1?'actividad':'actividades'}">
+   <span>${Number(day.slice(-2))}</span> ${count?`<small>${count}</small>`:''}
   </button>`;
  }
  return html;

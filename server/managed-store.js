@@ -20,6 +20,9 @@ export function managedStore({request,rpc}){
 
 export function staffStore({request,rpc}) {
  return {
+  salesPipeline: (token,month,stage,page) => rpc('portal_sales_pipeline',{
+   p_token:token,p_month:month,p_stage:stage,p_page:page
+  }),
   staffAccess: token => rpc('portal_staff_access', {p_token: token}),
   staffPinCredential: lookup => rpc('portal_staff_pin_credential', {p_lookup: lookup}),
   legacyPins: includeInactive => rpc('portal_staff_legacy_pins', {p_owner_only: false, p_include_inactive: includeInactive}),

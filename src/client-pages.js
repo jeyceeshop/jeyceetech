@@ -1,6 +1,7 @@
 import './admin-tools.css';
 import './brief-fields.css';
 import './admin-workspace.css';
+import './workspace-sales.css';
 import {initializeContent} from './content.js';
 import {initBrief} from './brief.js';
 import {applySeo,breadcrumbHtml,indexablePaths} from './seo.js';

@@ -8,6 +8,8 @@ create table if not exists public.reviews (
  created_at timestamptz not null default now()
 );
 alter table public.reviews enable row level security;
+revoke all on public.reviews from public,anon,authenticated;
+grant select,insert on public.reviews to service_role;
 -- Sin políticas públicas: solo la función del servidor usa service_role.
 -- Modera desde el panel: aprueba experiencias reales sin filtrar por valoración.
 -- Antes de abrir a gran tráfico, habilita protección de abuso/rate limiting en Vercel.

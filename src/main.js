@@ -4,6 +4,7 @@ import {initMothersDayGreeting} from './mothers-day.js';
 import {initChristmas} from './christmas.js';
 import './support.css';
 import './home-sections.css';
+import './estimator.css';
 import './about-founder.css';
 import './portal.css';
 
@@ -69,6 +70,8 @@ nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>closeMenu())
 window.matchMedia('(max-width: 1024px)').addEventListener('change',()=>closeMenu());
 nav.querySelectorAll('a').forEach(a=>{if(a.pathname===path)a.setAttribute('aria-current','page');});
 
+const estimator=document.querySelector('#cotizador');
+if(estimator)import('./estimator.js').then(m=>m.initEstimator(estimator));
 if(document.querySelector('#request-form'))import('./contact.js').then(m=>m.initContact());
 if(document.querySelector('#portfolio-projects'))import('./portfolio.js').then(m=>m.initPortfolio());
 // Inline SVG arrows avoid missing glyphs on devices without symbol fonts.

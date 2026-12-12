@@ -20,7 +20,8 @@ export function renderHome(){return `
  <div class="home-hero-layout"><div class="home-hero-copy"><h1>${managedContent?.home.title||'Agencia digital'}<br/>${managedContent?.home.location||'en Panamá.'}<br/><em>${managedContent?.home.emphasis||'Ideas que crecen.'}</em></h1><p>${managedContent?.home.description||'Diseñamos marcas, sitios web y tiendas en línea para empresas en Panamá. Un solo equipo para definir tu identidad, lanzar tu web y atraer clientes.'}</p><div class="hero-actions">
   <a class="button light" href="${quoteWhatsApp()}" target="_blank" rel="noopener noreferrer">Cotizar gratis por WhatsApp <span aria-hidden="true">↗</span></a>
   <a class="hero-secondary" href="/servicios">Ver servicios <span aria-hidden="true">↗</span></a>
- </div></div>
+ </div>
+ <a class="home-estimate" href="/servicios#cotizador"><span aria-hidden="true">✦</span> Calcular la inversión de mi proyecto ↗</a></div>
  <div class="hero-art home-visual">
   <picture>
    <source media="(max-width: 420px) and (max-resolution: 2dppx)" srcset="/jey-cee-marble-640.webp">
@@ -29,7 +30,7 @@ export function renderHome(){return `
  </div></div>
  ${featuredCase()}
 </section>
-<section class="section priority-services" id="destacados"><div class="section-heading"><span class="eyebrow">DOS ESPECIALIDADES / TODO EL POTENCIAL</span><h2>Una web que funciona.<br/><em>Un diseño que destaca.</em></h2><p>${promotion.percent}% de descuento de lanzamiento en todos los servicios.<br/>Cotización gratis.</p></div><div class="priority-grid"><a href="/servicios/desarrollo-web"><span class="eyebrow">01 / DESARROLLO WEB</span><span class="offer-pill">−${promotion.percent}%</span><h3>Tu negocio,<br/><em>conectado.</em></h3><p>Webs corporativas adaptables, formularios, contenido y tecnología para construir tu presencia online.</p><span class="priority-action">Ver planes de desarrollo web ↗</span></a><a href="/servicios/diseno-grafico"><span class="eyebrow">02 / DISEÑO GRÁFICO</span><span class="offer-pill">−${promotion.percent}%</span><h3>Tu mensaje,<br/><em>bien diseñado.</em></h3><p>Piezas digitales e impresas que comunican con claridad y mantienen el carácter de tu marca.</p><span class="priority-action">Ver planes de diseño gráfico ↗</span></a></div></section>
+<section class="section priority-services" id="destacados"><div class="section-heading"><span class="eyebrow">DISEÑO Y TECNOLOGÍA / PANAMÁ</span><h2>De la identidad de marca<br/><em>a la primera venta.</em></h2><p>${promotion.percent}% de descuento de lanzamiento en todos los servicios.<br/>Cotización gratis.</p></div><div class="priority-grid"><a href="/servicios/desarrollo-web"><span class="eyebrow">01 / DESARROLLO WEB</span><span class="offer-pill">−${promotion.percent}%</span><h3>Tu negocio,<br/><em>conectado.</em></h3><p>Presenta tus servicios, capta consultas y recibe los mensajes de tus clientes desde una web adaptada a cada pantalla.</p><span class="priority-action">Ver planes de desarrollo web ↗</span></a><a href="/servicios/diseno-grafico"><span class="eyebrow">02 / DISEÑO GRÁFICO</span><span class="offer-pill">−${promotion.percent}%</span><h3>Tu mensaje,<br/><em>bien diseñado.</em></h3><p>Piezas digitales e impresas que comunican con claridad y mantienen el carácter de tu marca.</p><span class="priority-action">Ver planes de diseño gráfico ↗</span></a></div></section>
 
 ${portfolioPreview()}
 ${renderHomeProcess()}

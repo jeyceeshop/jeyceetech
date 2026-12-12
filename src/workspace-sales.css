@@ -1,0 +1,49 @@
+#admin-sales-panel{min-width:0}
+.sales-filters,.sales-summary,.tracking-offer,.tracking-shortcuts{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+.sales-filters{align-items:end;margin-block:24px 12px}
+.sales-filters label{margin:0;flex:1 1 210px;min-width:0}
+.sales-filters :is(input,select){width:100%;min-width:0;min-height:48px;margin-bottom:0}
+.sales-filters button,.sales-actions button,.tracking-shortcuts button,#tracking-change{min-height:44px}
+#admin-sales-panel meter{width:100%;height:8px;margin-top:12px;accent-color:var(--peach)}
+#admin-sales-panel meter::-webkit-meter-bar{background:#44342a;border:none}
+#admin-sales-panel meter::-webkit-meter-optimum-value{background:var(--peach)}
+.sales-summary,.tracking-offer{padding:22px;margin:18px 0;border:1px solid #694932;border-radius:8px;background:linear-gradient(110deg,#34241a,#211b17);justify-content:space-between}
+.sales-summary div,.tracking-offer span{font-size:14px;color:#dac0ae}
+.sales-summary strong,.tracking-offer b{display:block;margin-top:4px;font:italic 28px Georgia;color:var(--peach);overflow-wrap:anywhere}
+#admin-sales-panel summary{cursor:pointer;padding:12px 0}
+#admin-sales-panel details p,.sales-row p{font-size:14px;line-height:1.6;color:#d1bdaf;margin:6px 0}
+.sales-count{font-size:13px;margin:24px 0 12px;color:#d1bdaf}
+.sales-row{display:grid;grid-template-columns:1.2fr .9fr 1fr auto;gap:20px;align-items:center;border-top:1px solid var(--line);padding:24px 0;overflow-wrap:anywhere}
+.sales-row h3{font-size:20px;letter-spacing:-.6px;line-height:1.3;margin:5px 0}
+.sales-row small,.sales-reference{color:var(--peach);font-size:13px}
+.sales-actions{display:grid;gap:8px}
+.tracking-offer span{display:block;margin-top:8px}
+.tracking-shortcuts{gap:8px;margin:20px 0}
+#tracking-result :is(section,form,#tracking-messages):focus-visible{outline:2px solid var(--peach);outline-offset:4px}
+#tracking-change{margin:8px}
+@media(max-width:1120px){.sales-row{grid-template-columns:1fr 1fr}.sales-actions{display:flex;flex-wrap:wrap}}
+@media(max-width:560px){
+ .sales-row{grid-template-columns:1fr;gap:10px}
+ .sales-summary strong,.tracking-offer b{font-size:24px}
+ .tracking-shortcuts button{flex:1 1 135px}
+ .sales-actions button{flex:auto}
+}
+@media(prefers-reduced-motion:no-preference){
+ .sales-row{transition:background-color .2s}
+ .sales-row:hover,.sales-row:focus-within{background:#ffffff04}
+}
+.sales-filters [type=month]{color-scheme:dark}
+.tracking-summary .request-progress ol{grid-template-columns:repeat(4,minmax(0,1fr));padding:0;list-style:none;gap:10px;margin-top:18px;counter-reset:step}
+.tracking-summary .request-progress li{counter-increment:step;border-top:2px solid #735c4e;padding:10px 0;line-height:1.45;font-size:14px;color:#c7b2a5}
+.tracking-summary .request-progress li::before{content:counter(step,decimal-leading-zero);display:block;font:italic 20px Georgia;margin-bottom:6px}
+.tracking-summary .request-progress li:is(.is-complete,[aria-current]){border-color:var(--peach);color:var(--peach)}
+.tracking-summary .request-progress li.is-complete{color:var(--text)}
+.tracking-summary .text-link{gap:14px}
+.tracking-summary .request-progress{margin:16px 0}
+@media(max-width:1024px){
+ .tracking-summary .request-progress ol{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tracking-summary .request-progress li{font-size:13px;padding:8px 0}
+ .tracking-summary .request-progress li::before{font-size:16px}
+}
+
+.quote-table-scroll:focus-visible{outline:2px solid var(--peach);outline-offset:3px}

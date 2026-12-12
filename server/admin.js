@@ -1,3 +1,4 @@
+import {salesAccess,stages} from '../src/sales-data.js';
 import {randomUUID} from 'node:crypto';
 import {readAgenda,saveAgendaTask,changeAgendaTask,rateAgendaTask,taskRatingSetup} from './agenda.js';
 import {changeFinance,checkedFinance,readFinance} from './finance.js';
@@ -10,7 +11,7 @@ import {activateOwner,changeStaff,sessionHash,staffLogin} from './staff-accounts
 import {canAccess} from '../src/staff-permissions.js';
 import {notifyPortal} from './portal-email.js';
 import {administerTaskFiles,removeDeletedTaskFiles,taskFileActions,taskFileSetup} from './task-attachments.js';
-import {serviceStatuses,portalReferencePattern,storageReference} from '../src/portal-data.js';
+import {serviceStatuses,portalReferencePattern,storageReference,displayReference} from '../src/portal-data.js';
 const financeActions=['finance','finance-entry-save','finance-entry-delete','task-compensation','task-payment','finance-payment-options','finance-payment-register','finance-manual-payment-save','finance-manual-payment-delete'];
 const financeSetupMessage='Ejecuta database/portal-finances.sql en Supabase para habilitar las ganancias y el control financiero.';
 const archiveActions = ['archive','restore'];
@@ -114,6 +115,24 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
    return send(405,{error:'Acción o método no permitido.'});
   }
 
+  if(action==='sales'){
+   if(req.method!=='GET')return send(405,{error:'Método no permitido.'});
+   if(!salesAccess(profile))return send(403,{error:'Se requieren permisos de solicitudes y propuestas.'});
+   const {month='',stage='',page='0'}=req.query;
+   if(typeof month!=='string'||(month&&!/^20\d\d-(0[1-9]|1[0-2])$/.test(month))||
+      typeof stage!=='string'||(stage&&!Object.hasOwn(stages,stage)&&stage!=='attention')||
+      typeof page!=='string'||!/^\d{1,6}$/.test(page)||Number(page)>100000){
+    return send(400,{error:'Revisa los filtros comerciales.'});
+   }
+   try{
+    const result=await base.salesPipeline(hash,month?month+'-01':null,stage,Number(page));
+    if(result.forbidden)return send(403,{error:'Acceso comercial no disponible.'});
+    return send(200,{...result,entries:result.entries.map(e=>({...e,reference:displayReference(e.reference)}))});
+   }catch(error){
+    if(error.portalCode==='PORTAL_DATABASE_SETUP_REQUIRED')return send(503,{error:'Falta instalar database/portal-sales.sql en la base de datos del entorno.'});
+    throw error;
+   }
+  }
   const permission=requiredPermission(action);
   if(permission&&!canAccess(profile,permission))return send(403,{error:'Tu cuenta no tiene acceso a esta opción.'});
   const db=profile?{...base,...base.asStaff(hash)}:base;

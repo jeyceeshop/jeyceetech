@@ -7,7 +7,7 @@ const milestones = [
  {label:'Pago confirmado', next:'Jey Cee te indicará los próximos pasos según las condiciones acordadas.'}
 ];
 
-export function requestProgress(reference, {quote, verifyContact=false, emailOnly=false, showReference=true}={}) {
+export function requestProgress(reference, {quote, verifyContact=false, emailOnly=false, showReference=true,showQuote=true}={}) {
  const current = quote?.status === 'accepted' ? (quote.paid_at ? 3 : 2)
   : quote?.sent_at ? 1 : 0;
  let next = milestones[current].next;
@@ -18,7 +18,7 @@ export function requestProgress(reference, {quote, verifyContact=false, emailOnl
  return `<section class="request-progress" aria-label="Etapas de tu solicitud">
   <p><strong>Siguiente paso:</strong> ${next}</p>
   ${showReference ? '<p><strong>Referencia:</strong> '+esc(reference)+'</p>' : ''}
-  ${quote ? '<p><strong>Propuesta:</strong> '+esc(quote.number)+'</p>' : ''}
+  ${showQuote&&quote ? '<p><strong>Propuesta:</strong> '+esc(quote.number)+'</p>' : ''}
   <ol>${milestones.map(({label},index)=>`<li${verifyContact ? '' : index === current ? ' aria-current="step"' : index < current ? ' class="is-complete"' : ''}>${label}</li>`).join('')}</ol>
  </section>`;
 }

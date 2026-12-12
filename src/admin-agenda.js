@@ -187,7 +187,7 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest,isOwner=
   tag.value=previous;
  }
 
- async function load({keepNotice=false}={}){
+ async function load({keepNotice=false,followUp=null}={}){
   const current=++revision,range=agendaRange(mode,anchor,today),assignee=owner.value.trim();
   if(!keepNotice)notice.textContent='Cargando agenda…';
   addTask.disabled=true;
@@ -204,6 +204,7 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest,isOwner=
    refreshFilters();
    paint();
    if(!keepNotice)notice.textContent='';
+   if(followUp&&!panel.hidden&&!dialog.open)edit(null,false,followUp);
   }catch(error){
    if(current===revision)notice.textContent=error.message;
   }finally{
@@ -211,8 +212,13 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest,isOwner=
   }
  }
 
- function edit(task,focusFiles=false){
+ function edit(task,focusFiles=false,followUp=null){
   const props=task||{id:crypto.randomUUID(),version:0,title:'',description:'',assignee:owner.value.trim()||getStaffName().trim(),kind:'task',priority:'normal',status:'pending',due_date:selected||(mode==='mine'?today:anchor),due_time:'',tags:[]};
+  if(followUp)Object.assign(props,{
+   title:('Seguimiento · '+followUp.reference+' · '+followUp.service).slice(0,120),
+   entry_reference:followUp.reference,kind:'follow_up',tags:['Comercial'],due_date:today,
+   assignee:followUp.assignee||getStaffName().trim()
+  });
   let version=props.version,lastSaved,finished=false;
   find('[data-agenda-editor]').innerHTML=`<form data-portal-form>
    <h3 id="agenda-editor-title">${task?'Editar tarea':'Nueva tarea'}</h3>
@@ -229,7 +235,7 @@ export function initAdminAgenda(panel,{request,getStaffName,openRequest,isOwner=
     <label>Estado<select name="status">${options(taskStatuses,props.status)}</select></label>
    </div>
    <label>Etiquetas separadas por coma<input name="tags" maxlength="210" placeholder="Comercial, Diseño, Desarrollo…" value="${esc(props.tags.join(', '))}"></label>
-   <label>Referencia vinculada (opcional)<input name="link" maxlength="60" placeholder="JC-0001 o COT-0001" value="${esc(props.quote_number||props.entry_reference)}"></label>
+   <label>Referencia vinculada (opcional)<input name="link" maxlength="60" placeholder="JC-0001 o COT-0001" value="${esc(props.quote_number||props.entry_reference||'')}"></label>
    <label>Descripción<textarea name="description" rows="3" maxlength="2000">${esc(props.description)}</textarea></label>
    ${attachments?taskFilesField:''}
    <p role="status" data-agenda-editor-notice></p>

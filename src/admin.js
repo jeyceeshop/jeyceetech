@@ -1,3 +1,5 @@
+import {initSales} from './sales.js';
+import {salesAccess} from './sales-data.js';
 import {initAdminFinance} from './admin-finance.js';
 import {initAdminAgenda} from './admin-agenda.js';
 import {initContentEditor} from './admin-content.js';
@@ -8,7 +10,7 @@ import {portalRequest,esc,badge,dateLabel,messageCards,portalArrow} from './port
 import {serviceStatuses} from './portal-data.js';
 
 const api=(action,params={},data)=>portalRequest('/api/admin?'+new URLSearchParams({action,...params}),data?{method:'POST',body:JSON.stringify(data)}:{});
-const workspaceViews=[['requests','Solicitudes'],['agenda','Agenda y tareas'],['finance','Mis ganancias'],['content','Contenido'],['staff','Equipo']];
+const workspaceViews=[['requests','Solicitudes'],['sales','Comercial'],['agenda','Agenda y tareas'],['finance','Mis ganancias'],['content','Contenido'],['staff','Equipo']];
 const statusOptions=selected=>serviceStatuses.map(({id,label})=>`<option value="${id}" ${id===selected?'selected':''}>${label}</option>`).join('');
 const emptyDetail='<div class="admin-detail-empty"><h2>Selecciona una solicitud</h2><p>Abre un pedido o ticket de la bandeja para ver su información, responder o preparar una propuesta.</p></div>';
 
@@ -55,6 +57,7 @@ function workspace(demo,profile,views){
      </section>
     </div>
    </section>
+   <section id="admin-sales-panel" aria-label="Seguimiento comercial" hidden></section>
    <section id="admin-agenda-panel" class="panel" hidden></section>
    <section id="admin-finance-panel" class="panel" hidden></section>
    <section id="admin-content-panel" class="panel" hidden></section>
@@ -152,6 +155,7 @@ export async function initAdmin({demo=false}={}){
   staffName=profile?.name||'';
   staffRole=profile?.title||'';
   const views=workspaceViews.filter(([id])=>{
+   if(id==='sales')return salesAccess(profile);
    if(id==='staff')return profile?.owner||session.setupAvailable;
    if(id==='finance')return Boolean(profile);
    return canAccess(profile,id);
@@ -172,12 +176,25 @@ export async function initAdmin({demo=false}={}){
    notice('');
   }
   const agendaButton=find('#tab-agenda'), requestsButton=find('#tab-requests'), contentButton=find('#tab-content'), teamButton=find('#tab-staff');
+  let agenda;
   if(agendaButton){
-   const agenda=initAdminAgenda(find('#admin-agenda-panel'),{request,getStaffName:()=>staffName,isOwner:profile?.owner,attachments:!demo,openRequest:requestsButton?reference=>{
+   agenda=initAdminAgenda(find('#admin-agenda-panel'),{request,getStaffName:()=>staffName,isOwner:profile?.owner,attachments:!demo,openRequest:requestsButton?reference=>{
     tab('requests');
     open(reference);
    }:null});
    agendaButton.onclick=()=>{tab('agenda');agenda();};
+  }
+  const salesButton=find('#tab-sales');
+  if(salesButton){
+   const sales=initSales(find('#admin-sales-panel'),{
+    request,
+    openRecord:reference=>{tab('requests');load();open(reference);},
+    schedule:agenda?entry=>{
+     tab('agenda');
+     agenda({followUp:entry});
+    }:null
+   });
+   salesButton.onclick=()=>{tab('sales');sales();};
   }
   if(requestsButton)requestsButton.onclick=()=>{tab('requests');load();};
   const financeButton=find('#tab-finance');
@@ -264,7 +281,7 @@ export async function initAdmin({demo=false}={}){
  }
 
  function updateSelected(){
-  app.querySelectorAll('[data-reference]').forEach(button=>{
+  app.querySelectorAll('#admin-list [data-reference]').forEach(button=>{
    const active=button.dataset.reference===selected;
    button.classList.toggle('is-selected',active);
    button.setAttribute('aria-pressed',String(active));

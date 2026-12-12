@@ -1,8 +1,10 @@
+import {recentOrderNumber} from './order-drafts.js';
+import {centsLabel,quoteStatusLabels} from './proposals.js';
 import {requestProgress} from './request-progress.js';
 import {requestWhatsApp} from './whatsapp.js';
 import {quoteCard} from './quote-ui.js';
 import {installAntiSpam} from './antispam.js';
-import {portalRequest,esc,badge,dateLabel,messageCards} from './portal-ui.js';
+import {portalRequest,esc,badge,dateLabel,messageCards,portalArrow} from './portal-ui.js';
 import {statusFor} from './portal-data.js';
 const refreshInterval=30_000;
 const ticketNextStep={
@@ -36,6 +38,7 @@ export function initTracking(){
  }
  function enableRefresh(data){
   refreshToken=data.refreshToken||null;
+  refreshButton.hidden=!refreshToken;
   refreshStatus.textContent=refreshToken?'Las actualizaciones aparecen automáticamente.':'';
   scheduleRefresh();
  }
@@ -53,10 +56,10 @@ export function initTracking(){
    else if(refreshStatus.dataset.interrupted)refreshStatus.textContent='Las actualizaciones aparecen automáticamente.';
    delete refreshStatus.dataset.interrupted;
   }catch(error){
-   if(currentRevision!==revision)return;
+   if(currentRevision!==revision||document.hidden)return;
    if(error.status===401){
-    refreshToken=null;
-    refreshStatus.textContent='La actualización automática terminó. Usa «Actualizar / consultar otra solicitud» para volver a consultar esta solicitud.';
+    refreshToken=null;refreshButton.hidden=true;
+    refreshStatus.textContent='La actualización automática terminó. Cierra la consulta y vuelve a entrar para actualizarla.';
    }else{
     delay=error.status===429?120_000:60_000;
     refreshStatus.dataset.interrupted='true';
@@ -66,7 +69,53 @@ export function initTracking(){
  }
  document.addEventListener('visibilitychange',()=>scheduleRefresh(document.hidden?refreshInterval:0));
  const fragment=new URLSearchParams(location.hash.slice(1));lookup.elements.reference.value=fragment.get('pedido')||new URLSearchParams(location.search).get('pedido')||'';
- if(location.hash)history.replaceState(null,'',location.pathname+location.search);
+ if(location.hash||location.search){
+  const url=new URL(location.href);
+  url.hash='';
+  url.searchParams.delete('pedido');
+  history.replaceState(null,'',url.pathname+url.search);
+ }
+ try{
+  const recent=recentOrderNumber(localStorage);
+  if(recent&&!lookup.elements.reference.value){
+   const fill=document.createElement('button');
+   fill.type='button';
+   fill.className='portal-small-button';
+   fill.textContent='Usar mi última referencia de este navegador';
+   fill.onclick=()=>{lookup.elements.reference.value=recent;lookup.elements.contact.focus();};
+   lookup.elements.reference.closest('label').after(fill);
+  }
+ }catch{}
+ const refreshButton=document.createElement('button');
+ refreshButton.type='button';
+ refreshButton.className='portal-small-button';
+ refreshButton.hidden=true;
+ refreshButton.textContent='Actualizar estado';
+ change.before(refreshButton);
+ refreshButton.onclick=async()=>{
+  if(manualRequests||refreshing||!refreshToken)return;
+  refreshButton.disabled=true;
+  refreshStatus.textContent='Actualizando…';
+  await refresh();
+  refreshButton.disabled=false;
+  if(refreshStatus.textContent==='Actualizando…')refreshStatus.textContent='El estado está al día.';
+ };
+ summary.addEventListener('click',async event=>{
+  const button=event.target.closest('button');
+  if(!button)return;
+  if(button.hasAttribute('data-copy-ref')){
+   try{
+    await navigator.clipboard.writeText(button.dataset.copyRef);
+    button.textContent='Referencia copiada';
+   }catch{button.textContent='Selecciona la referencia para copiarla';}
+   return;
+  }
+  const target=document.getElementById(button.dataset.jump);
+  if(!target||target.hidden)return;
+  target.tabIndex=-1;
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:'start'});
+ });
  async function challenge(){return (await portalRequest('/api/tracking')).challenge;}
  function guardFor(form,status){
   const button=form.querySelector('[type=submit]');let busy=false;
@@ -80,14 +129,22 @@ export function initTracking(){
   const {entry}=data,quotes=data.quotes||[];
   const quote=quotes.find(q=>q.status==='accepted')||quotes.find(q=>q.status==='sent')||quotes[0];
   const next=entry.kind==='order'||quote
-   ? requestProgress(entry.reference,{quote,verifyContact:data.quoteContactRequired,showReference:false})
+   ? requestProgress(entry.reference,{quote,verifyContact:data.quoteContactRequired,showReference:false,showQuote:false})
    : `<p><strong>Siguiente paso:</strong> ${data.contactRequired?'Confirma el correo o teléfono para abrir la conversación.':ticketNextStep[entry.status]||statusFor(entry.status).hint}</p>`;
   const html=`<article class="panel tracking-summary">
    <span class="eyebrow">${entry.kind==='order'?'Solicitud':'Ticket'} · ${esc(entry.reference)}</span>
    <h2>${esc(entry.service)}</h2>${entry.plan?'<p>'+esc(entry.plan)+'</p>':''}
-   ${badge(entry.status)}
+   ${quote&&entry.status==='received'?'':badge(entry.status)}
    ${next}
-   <a class="text-link" href="${requestWhatsApp(entry.reference)}" target="_blank" rel="noopener noreferrer">Consultar por WhatsApp ↗</a>
+   ${quote?`<div class="tracking-offer"><div><strong>${esc(quote.number)} · ${quote.paid_at?'Pago confirmado':quoteStatusLabels[quote.status]}</strong>
+   ${quote.status==='sent'?`<span>Vigente hasta el ${dateLabel(quote.document.validUntil)}</span>`:''}</div><b>${centsLabel(quote.document.totalCents)} USD</b></div>`:''}
+   <div class="tracking-shortcuts">
+    ${!verify.hidden?'<button type="button" class="portal-small-button" data-jump="tracking-verify">Confirmar contacto</button>':''}
+    ${quote?`<button type="button" class="portal-small-button" data-jump="tracking-quotes">${quote.status==='sent'?'Revisar y responder':'Ver propuestas'}</button>`:''}
+    ${data.conversationAvailable?'<button type="button" class="portal-small-button" data-jump="tracking-messages">Ver mensajes</button><button type="button" class="portal-small-button" data-jump="tracking-message">Escribir al equipo</button>':''}
+    <button type="button" class="portal-small-button" data-copy-ref="${esc(entry.reference)}">Copiar referencia</button>
+   </div>
+   <a class="text-link" href="${requestWhatsApp(entry.reference)}" target="_blank" rel="noopener noreferrer">Consultar por WhatsApp ${portalArrow}</a>
    <dl><div><dt>Recibido</dt><dd>${dateLabel(entry.createdAt)}</dd></div><div><dt>Última actualización</dt><dd>${dateLabel(entry.updatedAt)}</dd></div>${entry.dueDate?'<div><dt>Fecha objetivo acordada</dt><dd>'+dateLabel(entry.dueDate)+'</dd></div>':''}</dl>
   </article>`;
   const nextQuotesKey=JSON.stringify(quotes),nextMessagesKey=JSON.stringify(data.messages);
@@ -124,7 +181,11 @@ export function initTracking(){
   event.preventDefault();if(!credentials||verifyGuard.button.disabled)return;verifyGuard.setBusy(true);verifyStatus.textContent='Confirmando contacto…';
   try{
    const values={...credentials,contact:verify.elements.contact.value.trim()},data=await submitTracking({...values,action:'lookup',antispam:verifyGuard.guard.payload()});
-   credentials=values;enableRefresh(data);paint(data);verifyStatus.textContent='';await prepareConversation(data);if(data.conversationAvailable)reply.elements.message.focus();
+   credentials=values;enableRefresh(data);paint(data);verifyStatus.textContent='';await prepareConversation(data);if(data.quotes?.length){
+    const section=document.querySelector('#tracking-quotes');
+    section.tabIndex=-1;
+    section.focus();
+   }else if(data.conversationAvailable)reply.elements.message.focus();
   }catch(error){verifyStatus.textContent=error.message;}finally{await verifyGuard.renew();verifyGuard.setBusy(false);}
  });
  reply.addEventListener('submit',async event=>{
@@ -135,5 +196,15 @@ export function initTracking(){
    paint(data);reply.elements.message.value='';lastMessage='';messageId=crypto.randomUUID();replyStatus.textContent='Mensaje guardado. El equipo lo verá en administración.';
   }catch(error){replyStatus.textContent=error.message;}finally{await replyGuard.renew();replyGuard.setBusy(false);}
  });
- change.addEventListener('click',()=>{revision++;refreshToken=null;clearTimeout(timer);credentials=null;summaryHtml=quotesKey=messagesKey='';refreshStatus.textContent='';delete refreshStatus.dataset.interrupted;verify.elements.contact.value='';reply.elements.message.value='';result.hidden=true;lookup.hidden=false;lookup.elements.reference.focus();});
+ change.addEventListener('click',()=>{revision++;refreshToken=null;clearTimeout(timer);credentials=null;summaryHtml=quotesKey=messagesKey='';refreshStatus.textContent='';delete refreshStatus.dataset.interrupted;verify.elements.contact.value='';
+  reply.elements.message.value=lastMessage='';
+  replyStatus.textContent=verifyStatus.textContent='';
+  lookup.elements.contact.value=lookup.elements.reference.value='';
+  refreshButton.hidden=result.hidden=true;
+  lookup.hidden=false;
+  summary.replaceChildren();
+  thread.replaceChildren();
+  document.querySelector('#tracking-quotes')?.remove();
+  lookupGuard.renew();
+  lookup.elements.reference.focus();});
 }

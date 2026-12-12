@@ -1,19 +1,10 @@
-import {portfolioPreview,projects,projectPath} from './portfolio.js';
+import {portfolioPreview} from './portfolio.js';
 import {managedContent} from './content-state.js';
 import {promotion} from './offers.js';
 import {services,serviceGroups} from './catalog.js';
 import {quoteWhatsApp} from './whatsapp.js';
 import {renderHomeProcess,renderTeamStory} from './home-sections.js';
-function featuredCase(){
- const project=projects.find(p=>p.liveUrl);
- if(!project)return '';
- return `<a class="featured-case" href="${projectPath(project)}">
-  <span class="eyebrow">Proyecto publicado</span>
-  <strong>${project.name}</strong>
-  <span>${project.headline}</span>
-  <span class="case-action">Ver caso <span aria-hidden="true">↗</span></span>
- </a>`;
-}
+
 export function renderHome(){return `
 <section class="home-hero" id="inicio">
  <div class="home-hero-top"><span class="eyebrow"><i></i> Luxury in Every Detail</span><span class="micro-copy">ESTRATEGIA / IDENTIDAD / EXPERIENCIA</span></div>
@@ -28,7 +19,6 @@ export function renderHome(){return `
    <img src="/jey-cee-marble.webp"  srcset="/jey-cee-marble-640.webp 640w, /jey-cee-marble.webp 1254w" sizes="(max-width: 600px) 88vw, (max-width: 1600px) 40vw, 740px" width="1254" height="1254" fetchpriority="high" alt="Busto grecorromano de mármol iluminado en tonos cálidos"/>
   </picture>
  </div></div>
- ${featuredCase()}
 </section>
 <section class="section priority-services" id="destacados"><div class="section-heading"><span class="eyebrow">DISEÑO Y TECNOLOGÍA / PANAMÁ</span><h2>De la identidad de marca<br/><em>a la primera venta.</em></h2><p>${promotion.percent}% de descuento de lanzamiento en todos los servicios.<br/>Cotización gratis.</p></div><div class="priority-grid"><a href="/servicios/desarrollo-web"><span class="eyebrow">01 / DESARROLLO WEB</span><span class="offer-pill">−${promotion.percent}%</span><h3>Tu negocio,<br/><em>conectado.</em></h3><p>Presenta tus servicios, capta consultas y recibe los mensajes de tus clientes desde una web adaptada a cada pantalla.</p><span class="priority-action">Ver planes de desarrollo web ↗</span></a><a href="/servicios/diseno-grafico"><span class="eyebrow">02 / DISEÑO GRÁFICO</span><span class="offer-pill">−${promotion.percent}%</span><h3>Tu mensaje,<br/><em>bien diseñado.</em></h3><p>Piezas digitales e impresas que comunican con claridad y mantienen el carácter de tu marca.</p><span class="priority-action">Ver planes de diseño gráfico ↗</span></a></div></section>
 

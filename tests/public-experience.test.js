@@ -21,7 +21,9 @@ test('public pages reuse published HTML without shipping a second copy of the ca
   assert.ok(html.includes('Prueba de edición'));
   assert.ok(!html.includes('Detalle de otro servicio'));
   assert.ok(html.includes('Luxury in Every Detail'));
-  assert.ok(html.includes('class="featured-case" href="/portafolio/proyectos-alheir"'));
+  const hero=html.split('<section class="home-hero"')[1].split('</section>')[0];
+  assert.doesNotMatch(hero,/Proyecto publicado|href="\/portafolio\//);
+  assert.ok(html.includes('href="/portafolio/proyectos-alheir"'));
   assert.ok(!html.includes('agency-references'));
   assert.equal(structuredData('/')['@graph'].find(n=>n['@type']==='Organization').slogan,'Luxury in Every Detail');
   for(const path of ['/checkout','/admin','/soporte','/seguimiento','/404']){

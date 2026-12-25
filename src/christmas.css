@@ -19,7 +19,7 @@
   animation: christmas-flurry var(--flake-time) linear var(--flake-delay) infinite;
 }
 
-body:has(.mothers-day-dialog[open]) .christmas-snow span {
+body:has(.mothers-day-dialog[open], .christmas-dialog[open]) .christmas-snow span {
   animation-play-state: paused;
   visibility: hidden;
 }
@@ -70,4 +70,114 @@ body:has(.mothers-day-dialog[open]) .christmas-snow span {
 @media (max-width: 1024px) {
   .brand--christmas::before { left: 5px; }
   .brand--christmas::after { left: 23px; }
+}
+
+html:has(.christmas-dialog[open]) { overflow: hidden; }
+
+.christmas-dialog {
+  width: min(480px, calc(100% - 28px));
+  max-width: none;
+  max-height: calc(100dvh - 28px);
+  padding: 0;
+  border: 1px solid #efab8059;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 0%, #522f20, transparent 62%), var(--bg);
+  color: var(--text);
+  box-shadow: 0 28px 90px #0009;
+}
+
+.christmas-dialog::backdrop {
+  background: #100b09b8;
+  backdrop-filter: blur(6px);
+}
+
+.christmas-card {
+  position: relative;
+  text-align: center;
+  padding: 0 5% clamp(24px, 5vh, 40px);
+}
+
+.christmas-art {
+  width: min(100%, 72vh);
+  aspect-ratio: 420 / 226;
+  margin: auto;
+  background: url('./christmas-ornament.svg') center / contain no-repeat;
+  display: grid;
+  place-items: center;
+}
+
+.christmas-art::before {
+  content: '';
+  width: 15%;
+  aspect-ratio: 100 / 112;
+  margin-top: 11.4%;
+  background: linear-gradient(140deg, #fffaf1, var(--accent));
+  mask: url('/mark.svg') center / contain no-repeat;
+}
+
+.christmas-card .christmas-signature {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: 6px 0 12px;
+  font: 800 12px/1.5 Manrope, sans-serif;
+  letter-spacing: .25em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.christmas-signature::before,
+.christmas-signature::after {
+  content: '';
+  width: 35px;
+  height: 1px;
+  background: #efab8070;
+}
+
+.christmas-card h2 {
+  margin: 0;
+  font: 500 clamp(32px, 10.5vw, 54px)/1.1 Manrope, sans-serif;
+  letter-spacing: -.055em;
+  word-spacing: .1em;
+}
+
+.christmas-card h2 em {
+  font: italic 1.07em Georgia, serif;
+  color: var(--accent);
+}
+
+#christmas-message {
+  margin: 16px auto 24px;
+  max-width: 35ch;
+  font: 400 15px/1.6 'DM Sans', sans-serif;
+  text-wrap: balance;
+  color: #ead2c5;
+}
+
+.christmas-card .button { padding: 14px 22px; gap: 26px; }
+.christmas-card button:focus-visible { outline-offset: 3px; }
+
+.christmas-card .christmas-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  font-size: 25px;
+}
+
+.christmas-close:hover { color: var(--accent); }
+
+@media (max-height: 500px) and (min-width: 480px) {
+  .christmas-card { padding-bottom: 16px; }
+  .christmas-art { width: 52dvh; }
+  .christmas-card .christmas-signature { margin: 0 0 4px; }
+  .christmas-card h2 { font-size: 36px; }
+  #christmas-message { margin: 8px auto 12px; max-width: 46ch; font-size: 14px; line-height: 1.4; }
+  .christmas-card .button { padding: 11px 18px; }
 }

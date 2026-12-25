@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 226">
+ <defs>
+  <radialGradient id="glass" cx=".32" cy=".22" r=".82">
+   <stop stop-color="#ffcea4"/>
+   <stop offset=".15" stop-color="#e3905c"/>
+   <stop offset=".45" stop-color="#a44c29"/>
+   <stop offset=".84" stop-color="#421910"/>
+   <stop offset=".96" stop-color="#843e21"/>
+   <stop offset="1" stop-color="#ffc598"/>
+  </radialGradient>
+  <linearGradient id="gold">
+   <stop stop-color="#a45128"/>
+   <stop offset=".25" stop-color="#ffecce"/>
+   <stop offset=".5" stop-color="#eea376"/>
+   <stop offset=".78" stop-color="#9c4926"/>
+   <stop offset="1" stop-color="#ffc897"/>
+  </linearGradient>
+  <linearGradient id="silk" x2=".25" y2="1">
+   <stop stop-color="#fff0cc"/>
+   <stop offset=".24" stop-color="#ffb785"/>
+   <stop offset=".68" stop-color="#b85a30"/>
+   <stop offset="1" stop-color="#f8a76f"/>
+  </linearGradient>
+  <path id="star" d="M0-14Q1-1 10 0Q1 1 0 14Q-1 1-10 0Q-1-1 0-14" fill="#ffdfb4"/>
+  <g id="bow">
+   <path fill="url(#silk)" d="M210 50C184 58 192 88 132 73L145 67 140 54C172 70 182 38 210 50"/>
+   <path fill="#80301a" d="M210 50Q143 66 164 30Z"/>
+   <path fill="url(#silk)" d="M210 50C186 18 159 11 161 44Q165 33 201 53Z"/>
+   <path fill="none" stroke="#ffdab0" d="M161 43C161 18 183 17 209 50M141 55Q162 64 183 51"/>
+  </g>
+  <g id="drop">
+   <path stroke="#e4a578" d="M0-130V-20"/>
+   <rect width="10" height="7" x="-5" y="-26" fill="url(#gold)"/>
+   <circle r="20" fill="url(#glass)"/>
+   <path fill="none" stroke="#ffd7ab" d="M-19-5Q0 5 19-5M-19 0Q0 10 19 0"/>
+  </g>
+ </defs>
+ <use href="#drop" transform="translate(84 102) scale(.89)"/>
+ <use href="#drop" transform="translate(326 68) scale(.68)"/>
+ <g fill="#ffce9b">
+  <circle cx="32" cy="123" r="2"/><circle cx="119" cy="58" r="1.5"/>
+  <circle cx="75" cy="175" r="1"/><circle cx="138" cy="181" r="2"/>
+  <circle cx="279" cy="36" r="2"/><circle cx="294" cy="135" r="1.5"/>
+  <circle cx="353" cy="163" r="2"/><circle cx="365" cy="93" r="1"/>
+  <circle cx="305" cy="191" r="1"/><circle cx="118" cy="109" r="1"/>
+ </g>
+ <use href="#star" transform="translate(48 63) scale(.7)"/>
+ <use href="#star" transform="translate(105 151)"/>
+ <use href="#star" transform="translate(296 96) scale(.6)"/>
+ <use href="#star" transform="translate(340 121) scale(1.1)"/>
+ <use href="#star" transform="translate(269 182) scale(.55)"/>
+ <path stroke="#f9c292" d="M210 0V70"/>
+ <circle cx="210" cy="137" r="68" fill="url(#glass)"/>
+ <g fill="none" stroke="#ffe0b6">
+  <path d="M148 137a62 62 0 0 1 102-47M171 185a62 62 0 0 0 100-40" opacity=".55"/>
+  <circle cx="210" cy="137" r="53" stroke-dasharray=".3 5" stroke-linecap="round"/>
+ </g>
+ <use href="#star" transform="translate(162 101) scale(.8)"/>
+ <use href="#star" transform="translate(246 171) scale(.4)"/>
+ <rect x="194" y="59" width="32" height="14" rx="3" fill="url(#gold)"/>
+ <use href="#bow"/>
+ <use href="#bow" transform="translate(420) scale(-1 1)"/>
+ <rect x="201" y="41" width="18" height="19" rx="6" fill="url(#gold)"/>
+</svg>

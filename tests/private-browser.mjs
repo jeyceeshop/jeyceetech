@@ -110,6 +110,36 @@ async function snapshot(p,name){
  }
  await p.setViewportSize(initial);
 }
+async function checkChristmas(){
+ const page=await pageAt(390);
+ const greeting=page.getByRole('dialog',{name:'¡Feliz Navidad!'});
+ const setTime=time=>page.clock.setFixedTime(new Date(time+'-05:00'));
+ await setTime('2026-12-24T23:59:59');
+ await page.goto(origin+'/');
+ assert.equal(await greeting.count(),0);
+ await setTime('2026-12-25T00:00:00');
+ await page.reload();
+ await greeting.waitFor();
+ await snapshot(page,'christmas');
+ await page.setViewportSize({width:568,height:320});
+ assert.ok(await greeting.evaluate(el=>el.scrollHeight===el.clientHeight && el.scrollWidth===el.clientWidth));
+ await greeting.getByRole('button',{name:'Entrar al sitio'}).click();
+ await greeting.waitFor({state:'detached'});
+ await page.goto(origin+'/servicios');
+ assert.equal(await greeting.count(),0);
+ await page.evaluate(()=>sessionStorage.clear());
+ await setTime('2026-12-25T23:59:59');
+ await page.reload();
+ await greeting.waitFor();
+ await setTime('2026-12-26T00:00:00');
+ await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+ await page.waitForSelector('.christmas-dialog',{state:'detached'});
+ await page.evaluate(()=>sessionStorage.clear());
+ await page.reload();
+ assert.equal(await greeting.count(),0);
+ await page.context().close();
+ console.log('OK · saludo de Navidad, sesión y horario de Panamá');
+}
 async function checkPublicPages(){
  const page=await pageAt(390);
  const widths=[320,390,768,1024,1440];
@@ -139,9 +169,11 @@ async function submit(p,selector){
 }
 try{
  if(output)await mkdir(output,{recursive:true});
+ await checkChristmas();
  await checkPublicPages();
  const buyer=await pageAt(390),team=await pageAt(1440);
  await buyer.goto(origin+'/');
+ if(await buyer.locator('.christmas-dialog[open]').count())await buyer.keyboard.press('Escape');
  await snapshot(buyer,'home');
  await buyer.click('.home-estimate');
  await buyer.waitForSelector('[data-scope]');

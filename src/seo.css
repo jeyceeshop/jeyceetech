@@ -2,3 +2,5 @@
 @media(max-width:700px){.seo-breadcrumbs{margin:-12px 0 25px;font-size:10px}.resource-grid{grid-template-columns:1fr}.resource-card{padding:25px}.resource-card h2{font-size:26px}.resource-intro h1{font-size:39px;letter-spacing:-1.6px}.resource-body p,.resource-body li{font-size:14px}.resource-body .resource-lead{font-size:17px}.resource-body h2{font-size:26px}.local-service-context h2{font-size:27px}.resource-next{padding:26px 20px}.resource-next .button{gap:20px;font-size:12px}}
 
 .no-script-navigation{margin:24px 5%;padding:20px;border:1px solid #795337;border-radius:5px;font-size:13px;line-height:1.9}.no-script-navigation a{display:inline-block;margin-right:20px;color:#efbd99;text-decoration:underline}.no-script-navigation p{margin-bottom:0;color:#c6af9b}
+
+.faq-list details p a { text-decoration: underline; text-underline-offset: .2em; }

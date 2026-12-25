@@ -25,3 +25,20 @@ test('guides contain useful visible content and first-party pricing, with matchi
  assert.equal(guides.length,4);for(const guide of guides){const path='/recursos/'+guide.slug,html=renderPage(path).html,graph=structuredData(path)['@graph'];assert.ok(html.includes(guide.title));assert.ok(graph.some(n=>n['@type']==='Article'&&n.headline===guide.title));assert.ok(guide.body().split(/\s+/).length>350);for(const service of guide.services)assert.ok(html.includes('/servicios/'+service));}
  const pricing=guides.find(g=>g.slug.startsWith('cuanto'));assert.ok(pricing.body().includes('no un promedio del mercado panameño'));assert.ok(pricing.body().includes('10% de descuento de lanzamiento'));
 });
+
+test('agency identity connects the homepage, company profile and service enquiries',()=>{
+ const about=renderPage('/quienes-somos').html;
+ const graph=structuredData('/quienes-somos')['@graph'];
+ const organization=graph.find(node=>node['@type']==='Organization');
+ const profile=graph.find(node=>node['@type']==='AboutPage');
+ assert.equal(profile.mainEntity['@id'],organization['@id']);
+ assert.equal(organization['@id'],structuredData('/')['@graph'].find(node=>node['@type']==='Organization')['@id']);
+ assert.ok(renderHome().includes('href="/quienes-somos"'));
+ const faq=renderPage('/preguntas-frecuentes').html;
+ assert.ok(faq.includes('href="/quienes-somos#proceso"'));
+ assert.ok(about.includes('id="proceso"'));
+ for(const path of ['/servicios/identidad-de-marca','/servicios/desarrollo-web','/servicios/marketing-digital']){
+  assert.ok(faq.includes('href="'+path+'"'));
+  assert.ok(indexablePaths.includes(path));
+ }
+});

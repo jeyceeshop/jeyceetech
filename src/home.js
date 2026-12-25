@@ -8,7 +8,7 @@ import {renderHomeProcess,renderTeamStory} from './home-sections.js';
 export function renderHome(){return `
 <section class="home-hero" id="inicio">
  <div class="home-hero-top"><span class="eyebrow"><i></i> Luxury in Every Detail</span><span class="micro-copy">ESTRATEGIA / IDENTIDAD / EXPERIENCIA</span></div>
- <div class="home-hero-layout"><div class="home-hero-copy"><h1>${managedContent?.home.title||'Agencia digital'}<br/>${managedContent?.home.location||'en Panamá.'}<br/><em>${managedContent?.home.emphasis||'Ideas que crecen.'}</em></h1><p>${managedContent?.home.description||'Diseñamos marcas, sitios web y tiendas en línea para empresas en Panamá. Un solo equipo para definir tu identidad, lanzar tu web y atraer clientes.'}</p><div class="hero-actions">
+ <div class="home-hero-layout"><div class="home-hero-copy"><h1>${managedContent?.home.title||'Agencia digital'}<br/>${managedContent?.home.location||'en Panamá.'}<br/><em>${managedContent?.home.emphasis||'Ideas que crecen.'}</em></h1><p>${managedContent?.home.description||'En Jey Cee unimos branding, desarrollo web y marketing digital. Trabajamos con tu empresa para lanzar tu marca o mejorar la presencia digital que ya tienes.'}</p><div class="hero-actions">
   <a class="button light" href="${quoteWhatsApp()}" target="_blank" rel="noopener noreferrer">Cotizar gratis por WhatsApp <span aria-hidden="true">↗</span></a>
   <a class="hero-secondary" href="/servicios">Ver servicios <span aria-hidden="true">↗</span></a>
  </div>

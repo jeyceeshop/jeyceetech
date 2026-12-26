@@ -1,21 +1,22 @@
 import './christmas.css';
+import {christmasDay,countdownStart,newYear,welcomeEnd,isNewYearSeason,homePortrait} from './holiday-hero.js';
 
 const startsAt = Date.parse('2026-12-08T00:00:00-05:00');
-const christmasDay = Date.parse('2026-12-25T00:00:00-05:00');
-const endsAt = Date.parse('2026-12-26T00:00:00-05:00');
 
 function mountSnow() {
  const snow=document.createElement('div');
  snow.className='christmas-snow';
  snow.setAttribute('aria-hidden','true');
- for(let i=0;i<24;i++){
+ const count=44;
+ for(let i=0;i<count;i++){
   const flake=document.createElement('span');
-  flake.style.setProperty('--flake-x',((i*31+7)%99)+'%');
-  flake.style.setProperty('--flake-size',(2+i%3)+'px');
-  const flakeTime=8+(i%7)*0.8;
-  flake.style.setProperty('--flake-delay',(-flakeTime*((i*17)%24)/24)+'s');
+  flake.style.setProperty('--flake-x',((i*37+7)%99)+'%');
+  flake.style.setProperty('--flake-size',(2+i%4)+'px');
+  const flakeTime=10+(i%7)*1.2;
+  flake.style.setProperty('--flake-delay',(-flakeTime*((i*13)%count)/count)+'s');
   flake.style.setProperty('--flake-time',flakeTime+'s');
   flake.style.setProperty('--flake-drift',((i%5)-2)*16+'px');
+  flake.style.setProperty('--flake-y',((i*13)%count)/count*100+'%');
   snow.append(flake);
  }
  document.body.append(snow);
@@ -51,25 +52,80 @@ function showGreeting() {
  try { sessionStorage.setItem(key,'1'); } catch {}
 }
 
+function mountHomeDecorations(hero){
+ const snow=mountSnow();
+ const top=hero.querySelector('.home-hero-top');
+ const visual=hero.querySelector('.home-visual');
+ const greeting=document.createElement('div');
+ greeting.className='year-greeting';
+ const button=document.createElement('button');
+ button.type='button';
+ button.className='snow-toggle';
+ button.innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2h3v12H4zM9 2h3v12H9z"/><path d="M4 1l10 7-10 7z"/></svg>';
+ const label=()=>{button.title=button.ariaLabel=snow.classList.contains('paused')?'Reanudar animaciones':'Pausar animaciones';};
+ label();
+ button.addEventListener('click',()=>{
+  snow.classList.toggle('paused');
+  hero.classList.toggle('holiday-paused');
+  label();
+ });
+ top.append(button);
+
+ let clock;
+ return now=>{
+  const festive=isNewYearSeason(now);
+  if(festive!==!!visual.querySelector('.year-dedication'))visual.innerHTML=homePortrait(festive);
+  if(!festive){
+   greeting.remove();
+   return;
+  }
+  if(!greeting.isConnected)button.before(greeting);
+  if(now>=newYear){
+   if(clock||!greeting.textContent)greeting.textContent='¡Feliz Año Nuevo!';
+   clock=null;
+   return;
+  }
+  if(!clock){
+   greeting.innerHTML='<span>Rumbo al 2027</span><span class="year-clock" role="timer" aria-live="off"></span>';
+   clock=greeting.lastElementChild;
+  }
+  const seconds=Math.ceil((newYear-now)/1000);
+  const values=[Math.floor(seconds/86400),Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,seconds%60];
+  clock.textContent=values.map((n,i)=>String(n).padStart(2,'0')+['d','h','m','s'][i]).join(' ');
+ };
+}
+
 export function initChristmas() {
  const now=Date.now();
- if(now<startsAt||now>=endsAt)return;
+ if(now<startsAt)return;
 
- const brand=document.querySelector('body > header .brand');
+ // The hat and snow stay enabled independently of the one-day greeting.
+ document.querySelector('body > header .brand')?.classList.add('brand--christmas');
  const hero=document.querySelector('.home-hero');
- brand?.classList.add('brand--christmas');
- const snow=hero?mountSnow():null;
- if(now>=christmasDay)showGreeting();
-
- const expire=()=>{
-  if(Date.now()<endsAt)return;
-  brand?.classList.remove('brand--christmas');
-  snow?.remove();
-  document.querySelector('.christmas-dialog[open]')?.close();
-  document.removeEventListener('visibilitychange',expire);
-  window.removeEventListener('pageshow',expire);
- };
- setTimeout(expire,endsAt-now);
- document.addEventListener('visibilitychange',expire);
- window.addEventListener('pageshow',expire);
+ const updateHome=hero?mountHomeDecorations(hero):null;
+ let timer, greeted=false;
+ function refresh(){
+  clearTimeout(timer);
+  if(document.hidden)return;
+  const time=Date.now();
+  if(time>=christmasDay&&time<countdownStart){
+   if(!greeted)showGreeting();
+   greeted=true;
+  }else if(greeted){
+   document.querySelector('.christmas-dialog[open]')?.close();
+   greeted=false;
+  }
+  updateHome?.(time);
+  const next=[christmasDay,countdownStart,newYear,welcomeEnd].find(date=>date>time);
+  if(!next || (!hero && time>=countdownStart)){
+   document.removeEventListener('visibilitychange',refresh);
+   window.removeEventListener('pageshow',refresh);
+   return;
+  }
+  const ticking=hero&&next===newYear;
+  timer=setTimeout(refresh,ticking?1000-time%1000:next-time);
+ }
+ document.addEventListener('visibilitychange',refresh);
+ window.addEventListener('pageshow',refresh);
+ refresh();
 }

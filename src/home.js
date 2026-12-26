@@ -1,3 +1,4 @@
+import {homePortrait,isNewYearSeason} from './holiday-hero.js';
 import {portfolioPreview} from './portfolio.js';
 import {managedContent} from './content-state.js';
 import {promotion} from './offers.js';
@@ -14,10 +15,7 @@ export function renderHome(){return `
  </div>
  <a class="home-estimate" href="/servicios#cotizador"><span aria-hidden="true">✦</span> Calcular la inversión de mi proyecto ↗</a></div>
  <div class="hero-art home-visual">
-  <picture>
-   <source media="(max-width: 420px) and (max-resolution: 2dppx)" srcset="/jey-cee-marble-640.webp">
-   <img src="/jey-cee-marble.webp"  srcset="/jey-cee-marble-640.webp 640w, /jey-cee-marble.webp 1254w" sizes="(max-width: 600px) 88vw, (max-width: 1600px) 40vw, 740px" width="1254" height="1254" fetchpriority="high" alt="Busto grecorromano de mármol iluminado en tonos cálidos"/>
-  </picture>
+  ${homePortrait(isNewYearSeason(Date.now()))}
  </div></div>
 </section>
 <a class="imp-banner" href="/impulsa" hidden><img src="/mark.svg" width="40" height="46" alt=""><strong>Jey Cee <em>Impulsa Panamá</em></strong><span></span><b>Ver convocatoria <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></b></a>

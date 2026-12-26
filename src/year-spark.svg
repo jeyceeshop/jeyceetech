@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 48 48" fill="none" stroke="#f6bd8e" stroke-width="1.6" stroke-linecap="round">
+ <g id="spark">
+  <path d="M0-6v-11M3-6l2-4m1-3 .8-2"/>
+  <circle cy="-21" r="1" stroke="none" fill="#fff4cd"/>
+ </g>
+ <use href="#spark" transform="rotate(45)"/><use href="#spark" transform="rotate(90)"/>
+ <use href="#spark" transform="rotate(135)"/><use href="#spark" transform="rotate(180)"/>
+ <use href="#spark" transform="rotate(225)"/><use href="#spark" transform="rotate(270)"/>
+ <use href="#spark" transform="rotate(315)"/>
+ <circle r="2" fill="#fff2de" stroke="none"/>
+</svg>

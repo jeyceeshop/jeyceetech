@@ -18,19 +18,14 @@ export async function initImpulsa(path){
    if(root)root.querySelector('p').textContent='No hay una convocatoria publicada en este momento.';
    return;
   }
-  if(!preview){
+  const banner=document.querySelector('.imp-banner');
+  if(banner&&c.phase==='active'&&Date.parse(c.ends)>Date.parse(data.now)){
    const params=new URLSearchParams(location.search);
-   for(const link of document.querySelectorAll('.imp-nav,.imp-banner')){
-    const dest=new URL(link.href);
-    for(const k of utmKeys)if(params.has(k))dest.searchParams.set(k,params.get(k).slice(0,100));
-    link.href=dest.href;
-   }
-   document.querySelector('.imp-nav').hidden=false;
-   const banner=document.querySelector('.imp-banner');
-   if(banner&&c.phase==='active'&&Date.parse(c.ends)>Date.parse(data.now)){
-    banner.querySelector('span').textContent=dollars(c.budget)+' en servicios para emprendedores.';
-    banner.hidden=false;
-   }
+   const dest=new URL(banner.href);
+   for(const k of utmKeys)if(params.has(k))dest.searchParams.set(k,params.get(k).slice(0,100));
+   banner.href=dest.href;
+   banner.querySelector('span').textContent=dollars(c.budget)+' en servicios para emprendedores.';
+   banner.hidden=false;
   }
   if(root){
    const {showCampaign}=await import('./impulsa.js');

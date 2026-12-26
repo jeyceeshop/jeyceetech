@@ -126,7 +126,13 @@ async function checkImpulsa(){
  await draft.goto(new URL(await admin.getAttribute('#admin-impulsa-panel a[target=_blank]','href'),origin).href);
  await draft.waitForSelector('.imp-form');
  assert.ok(await draft.locator('.imp-form [type=submit]').isDisabled());
- if(output)await draft.screenshot({path:output+'/borrador.png'});
+ await draft.locator('.imp-art').evaluate(img=>img.decode());
+ if(output){
+  await draft.setViewportSize({width:1440,height:1080});
+  await draft.screenshot({path:output+'/borrador.png',animations:'disabled'});
+  await draft.setViewportSize({width:390,height:1200});
+  await draft.screenshot({path:output+'/borrador-movil.png',animations:'disabled'});
+ }
  await draft.close();
  await admin.click('#admin-impulsa-panel summary');
  for(const [name,value] of [['starts','2020-01-01T00:00'],['ends','2099-01-01T00:00']])await admin.fill('#ia-settings [name='+name+']',value);
@@ -134,15 +140,20 @@ async function checkImpulsa(){
  await admin.selectOption('#ia-settings [name=phase]','active');
  await admin.click('#ia-settings button');
  await admin.waitForSelector('#ia-picker option:has-text("Activa")',{state:'attached'});
- await p.goto(origin+'/');
+ await p.goto(origin+'/?utm_source=instagram');
  if(await p.locator('.christmas-dialog[open]').count())await p.keyboard.press('Escape');
  await p.waitForSelector('.imp-banner');
- await p.setViewportSize({width:1060,height:800});
- await p.waitForSelector('header .imp-nav');
- assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ assert.equal(await p.locator('.imp-banner').getAttribute('href'),origin+'/impulsa?utm_source=instagram');
+ for(const width of [1060,390]){
+  await p.setViewportSize({width,height:800});
+  assert.equal(await p.locator('header nav a[href*="/impulsa"]').count(),0);
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ }
  await p.setViewportSize({width:390,height:844});
- await p.goto(origin+'/impulsa?utm_source=instagram');
+ await p.click('.imp-banner');
  await p.waitForSelector('.imp-form');
+ await p.locator('.imp-art').evaluate(img=>img.decode());
+ assert.ok(await p.locator('.imp-art').evaluate(img=>img.getBoundingClientRect().bottom<=innerHeight));
  await snapshot(p,'impulsa');
  for(const width of [320,390,768,1024,1440]){
   await p.setViewportSize({width,height:844});

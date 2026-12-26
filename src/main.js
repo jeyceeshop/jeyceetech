@@ -22,7 +22,7 @@ if(isPublic){
  initMothersDayGreeting();
  initChristmas();
 }
-if(!path.startsWith('/admin'))import('./impulsa-entry.js').then(m=>m.initImpulsa(path));
+if(path==='/'||path==='/impulsa')import('./impulsa-entry.js').then(m=>m.initImpulsa(path));
 const nav=document.querySelector('nav');
 nav.id='primary-navigation';
 document.querySelector('#year').textContent=new Date().getFullYear();

@@ -12,8 +12,13 @@
 #impulsa .eyebrow{letter-spacing:.14em;text-transform:uppercase;line-height:1.6}
 #impulsa>section{padding:clamp(50px,7vw,115px) 0;border-top:var(--fine)}
 .imp-top{padding-bottom:7vw}
-.imp-art{display:block;width:100%}
-.imp-clock{max-width:420px;text-align:center;margin:auto;font-size:15px;color:#fde0c9}
+.imp-art{
+ display:block;width:100%;height:auto;
+ mask-image:linear-gradient(to right,transparent,#000 15% 86%,transparent),
+  linear-gradient(transparent,#000 5% 85%,transparent);
+ mask-composite:intersect;
+}
+.imp-clock{width:100%;max-width:420px;text-align:center;margin:16px auto 0;font-size:15px;color:#fde0c9}
 .imp-clock div{display:flex;justify-content:center;gap:9%;margin:14px auto;font:500 clamp(26px,3vw,50px)/1.1 Manrope,sans-serif;color:var(--accent);font-variant-numeric:tabular-nums}
 .imp-clock div small{display:block;font:500 11px 'DM Sans',sans-serif;text-transform:uppercase;letter-spacing:.15em;margin-top:6px;color:var(--soft)}
 .imp-actions{display:flex;gap:20px;align-items:center;flex-wrap:wrap;font-weight:600;font-size:14px;margin-top:28px}
@@ -51,12 +56,20 @@
 .imp-success strong{font:600 clamp(26px,4vw,50px) Manrope,sans-serif}
 #impulsa :focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 @media(prefers-reduced-motion:no-preference){
- .imp-plane{animation:imp-fly 4.5s ease-in-out 1}
- @keyframes imp-fly{50%{transform:translate(5px,-9px)}}
+ .imp-art{animation:imp-show .8s ease-out}
  .imp-service{transition:transform .3s,border-color .3s}
  .imp-service:is(:hover,:focus-within){transform:translateY(-4px);border-color:var(--accent)}
  .imp-form [data-step]{animation:imp-show .25s ease-out}
  @keyframes imp-show{from{opacity:.4;transform:translateY(6px)}}
 }
-@media(max-width:980px){.imp-grid,.imp-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.imp-top,.imp-story{grid-template-columns:1fr;gap:14px}.imp-art{max-width:450px;margin:auto}.imp-top{padding-bottom:58px}}
-@media(max-width:610px){.imp-grid,.imp-fields,.imp-summary{grid-template-columns:minmax(0,1fr)}.imp-steps{gap:22px}.imp-steps li{font-size:17px}.imp-fields label{min-width:0}.imp-top .imp-actions{align-items:start;flex-direction:column}.imp-top .button{width:100%}#impulsa h1{font-size:11.6vw}.imp-art{width:85%}.imp-notice{font-size:14px}}
+@media(max-width:980px){
+ .imp-grid,.imp-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .imp-story{grid-template-columns:1fr;gap:14px}
+ .imp-top{grid-template-columns:minmax(0,1fr);gap:0;padding-bottom:58px}
+ .imp-top>div{display:contents}
+ #impulsa .imp-top h1{margin:20px 0}
+ #impulsa .imp-top h2{margin:0 0 16px}
+ .imp-art{grid-row:4;max-width:min(40svh,450px);margin:auto}
+ .imp-clock{margin-top:36px}
+}
+@media(max-width:610px){.imp-grid,.imp-fields,.imp-summary{grid-template-columns:minmax(0,1fr)}.imp-steps{gap:22px}.imp-steps li{font-size:17px}.imp-fields label{min-width:0}.imp-top .imp-actions{align-items:start;flex-direction:column}.imp-top .button{width:100%}#impulsa h1{font-size:11.6vw}.imp-notice{font-size:14px}}

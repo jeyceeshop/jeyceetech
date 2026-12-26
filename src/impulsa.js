@@ -14,23 +14,10 @@ const icons=[
  'M3 5h18v14H3zM3 6l9 7 9-7'
 ];
 function heroArt(){
- const lines=Array.from({length:34},(_,i)=>`<path d="M-35 ${390+i*5} C130 ${70+i*10} 287 ${690-i*8} 635 ${148+i*8}"/>`).join('');
- return `<svg viewBox="0 0 600 540" class="imp-art" aria-hidden="true">
- <defs>
- <linearGradient id="fold" x2=".3" y2="1"><stop stop-color="#fff2de"/><stop offset=".55" stop-color="#ffc094"/><stop offset="1" stop-color="#ae5a31"/></linearGradient>
- <linearGradient id="wing" x2="1" y2=".5"><stop stop-color="#9f4927"/><stop offset=".54" stop-color="#f7ab78"/><stop offset="1" stop-color="#fff0d8"/></linearGradient>
- <radialGradient id="sun"><stop stop-color="#bb613b" stop-opacity=".58"/><stop offset="1" stop-color="#ad5729" stop-opacity="0"/></radialGradient>
- </defs>
- <circle cx="310" cy="256" r="266" fill="url(#sun)"/>
- <g fill="none" stroke="#efa876" stroke-width=".85">
- <circle cx="302" cy="263" r="221" opacity=".38"/><circle cx="302" cy="263" r="202" stroke-dasharray="1 8"/>
- <g opacity=".4">${lines}</g>
- <path stroke-dasharray="6 8" d="M40 473Q213 407 195 342C180 290 90 357 164 373Q199 384 239 324"/></g>
- <g fill="#ffe3c5"><circle cx="120" cy="138" r="5"/><circle cx="471" cy="405" r="5"/><path d="M304 57q0 39 29 39-29 0-29 39 0-39-29-39 29 0 29-39M530 209q0 24 18 24-18 0-18 24 0-24-18-24 18 0 18-24"/></g>
- <g class="imp-plane"><path fill="url(#fold)" d="M46 216 538 76 212 272Z"/>
- <path fill="#853d26" d="M212 272 538 76 239 374Z"/><path fill="url(#wing)" d="M239 374 265 289 365 319Z"/>
- <path fill="url(#fold)" d="M265 289 538 76 435 377Z"/><path d="M46 216 538 76 265 289 435 377" fill="none" stroke="#fff0d9" stroke-width="1.8"/>
- <path d="M51 0c0 25 7 37 29 50H65L57 40v34l16-18h27C74 58 55 77 51 112V0ZM45 19C44 32 32 44 21 50h13l5-6v24L26 56H0c25 2 40 17 45 35V19Z" fill="#69351f" transform="translate(413 244) rotate(24) scale(.64) translate(-50 -56)"/></g></svg>`;
+ return `<img class="imp-art" src="/impulsa-panama.webp" width="1254" height="1254" fetchpriority="high"
+ srcset="/impulsa-panama-640.webp 640w, /impulsa-panama.webp 1254w"
+ sizes="(max-width:500px) 90vw, (max-width:980px) 450px, (max-width:1600px) 41vw, 652px"
+ alt="Busto de Alejandro Magno con la mirada en alto y la bandera de Panamá ondeando en primer plano">`;
 }
 const catalogIds=services.map(s=>s.slug);
 function card(s){

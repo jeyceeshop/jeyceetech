@@ -23,7 +23,7 @@ async function api(action,params={},data){
   throw error;
  }
 }
-const workspaceViews=[['requests','Solicitudes'],['sales','Comercial'],['agenda','Agenda y tareas'],['finance','Mis ganancias'],['content','Contenido'],['staff','Equipo']];
+const workspaceViews=[['requests','Solicitudes'],['sales','Comercial'],['agenda','Agenda y tareas'],['finance','Mis ganancias'],['impulsa','Impulsa Panamá'],['content','Contenido'],['staff','Equipo']];
 const statusOptions=selected=>serviceStatuses.map(({id,label})=>`<option value="${id}" ${id===selected?'selected':''}>${label}</option>`).join('');
 const emptyDetail='<div class="admin-detail-empty"><h2>Selecciona una solicitud</h2><p>Abre un pedido o ticket de la bandeja para ver su información, responder o preparar una propuesta.</p></div>';
 
@@ -73,6 +73,7 @@ function workspace(demo,profile,views){
    <section id="admin-sales-panel" aria-label="Seguimiento comercial" hidden></section>
    <section id="admin-agenda-panel" class="panel" hidden></section>
    <section id="admin-finance-panel" class="panel" hidden></section>
+   <section id="admin-impulsa-panel" class="panel" hidden></section>
    <section id="admin-content-panel" class="panel" hidden></section>
    <section id="admin-staff-panel" class="panel" hidden></section>
   </div>
@@ -168,6 +169,7 @@ export async function initAdmin({demo=false}={}){
   staffName=profile?.name||'';
   staffRole=profile?.title||'';
   const views=workspaceViews.filter(([id])=>{
+   if(id==='impulsa')return !demo&&profile?.owner;
    if(id==='sales')return salesAccess(profile);
    if(id==='staff')return profile?.owner||session.setupAvailable;
    if(id==='finance')return Boolean(profile);
@@ -210,6 +212,12 @@ export async function initAdmin({demo=false}={}){
    salesButton.onclick=()=>{tab('sales');sales();};
   }
   if(requestsButton)requestsButton.onclick=()=>{tab('requests');load();};
+  const impulsaButton=find('#tab-impulsa');
+  if(impulsaButton)impulsaButton.onclick=async()=>{
+   tab('impulsa');
+   const {initImpulsaAdmin}=await import('./admin-impulsa.js');
+   initImpulsaAdmin(find('#admin-impulsa-panel'),data=>request('impulsa',{},data));
+  };
   const financeButton=find('#tab-finance');
   if(financeButton)financeButton.onclick=()=>{
    tab('finance');

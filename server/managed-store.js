@@ -3,6 +3,7 @@ export function managedStore({request,rpc}){
  const optional=async operation=>{try{return await operation();}catch(error){if(error.portalCode==='PORTAL_DATABASE_SETUP_REQUIRED')return null;throw error;}};
  async function result(name,args){const data=await rpc(name,args);if(!data){const error=Error('No encontramos la propuesta.');error.status=404;throw error;}for(const [key,message] of Object.entries({conflict:'Otro cambio actualizó este registro. Recarga antes de continuar.',locked:'La solicitud ya tiene una propuesta aceptada. Se conserva el acuerdo original.',expired:'La propuesta venció. Prepara una nueva versión.',payment_not_accepted:'El cliente debe aceptar la propuesta antes de confirmar el pago.'}))if(data[key]){const error=Error(message);error.status=409;throw error;}return data;}
  return {
+  impulsa:(action,data={},token=null)=>rpc("impulsa",{p_action:action,p_data:data,p_token:token}),
   async agenda({from,to,assignee,includeOverdue}){return rpc('portal_agenda',{p_from:from,p_to:to,p_assignee:assignee,p_include_overdue:includeOverdue});},
   async saveTask(id,version,task){return rpc('portal_save_task',{p_id:id,p_version:version,p_task:task});},
   async taskAttachmentKeys(id,file,deleted=false){return rpc('portal_task_attachment_keys',{p_task:id,p_file:file,p_deleted:deleted});},

@@ -18,7 +18,7 @@ npm run build
 npm run preview -- --port 4173
 ```
 
-El build genera 49 documentos HTML y verifica 39 URL públicas, metadatos, sitemap y recursos. Vercel entrega las rutas públicas mediante `api/site.js`, además de los documentos estáticos y las funciones transaccionales. Vite y el servidor de vista previa por sí solos no simulan dichas funciones. Para ensayar el recorrido sin red usa `npm test` y `npm run test:browser` con Chromium. Consulta el [informe de preparación y los controles pendientes](docs/preparacion.md).
+El build genera 50 documentos HTML y verifica 39 URL públicas, metadatos, sitemap y recursos. Vercel entrega las rutas públicas mediante `api/site.js`, además de los documentos estáticos y las funciones transaccionales. Vite y el servidor de vista previa por sí solos no simulan dichas funciones. Para ensayar el recorrido sin red usa `npm test` y `npm run test:browser` con Chromium. Consulta el [informe de preparación y los controles pendientes](docs/preparacion.md).
 
 El símbolo SVG es una recreación vectorial de la referencia aportada; reemplazar `public/mark.svg` por el archivo oficial cuando esté disponible. Imagen de portada original generada para este diseño. No se incluyen reseñas, cifras ni clientes inventados. DM Sans y Manrope se sirven localmente con sus licencias OFL y fuentes de respaldo del dispositivo. La portada usa WebP optimizado y las vistas previas sociales un JPEG de 1200 × 675.
 
@@ -248,3 +248,7 @@ El portal incorpora borradores, envío de propuestas HTML y aceptación o solici
 ## Portafolio creativo
 
 `/portafolio` presenta cuatro proyectos conceptuales con imágenes originales, objetivos, dirección visual, entregables propuestos y resultados del concepto. Cada marca es ficticia y se identifica como tal en tarjetas, páginas y datos estructurados. La homepage destaca dos conceptos y el menú/pie enlazan a la colección. Los filtros funcionan por especialidad; los casos y su contenido también se leen sin JavaScript. Los contactos conservan el concepto y servicio elegidos. No requiere SQL ni variables nuevas. [Contenido y recursos](docs/portafolio.md).
+
+## Jey Cee Impulsa Panamá
+
+Consulta la [guía de instalación, pruebas y gestión de la convocatoria](docs/impulsa.md). El formulario de `/impulsa` permanece cerrado hasta que el jefe publique la campaña desde `/admin` y llegue la fecha de inicio.

@@ -7,7 +7,7 @@ export const migrations=[
  'portal-number-only','portal-sequential-numbers','support-promotions','support-tickets',
  'portal-payment-confirmation','portal-request-archive','portal-staff-accounts',
  'portal-staff-activation-fix','portal-agenda','portal-finances','portal-task-ratings',
- 'portal-task-attachments','reviews','portal-sales','portal-access'
+ 'portal-task-attachments','reviews','portal-sales','portal-access','impulsa'
 ];
 export const install=(pg,name)=>readFile(new URL('../database/'+name+'.sql',import.meta.url),'utf8').then(sql=>pg.exec(sql));
 

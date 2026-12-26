@@ -1,3 +1,4 @@
+import {administerImpulsa} from './impulsa.js';
 import {salesAccess,stages} from '../src/sales-data.js';
 import {randomUUID} from 'node:crypto';
 import {readAgenda,saveAgendaTask,changeAgendaTask,rateAgendaTask,taskRatingSetup} from './agenda.js';
@@ -38,7 +39,7 @@ async function accessState(db, hash) {
  }
 }
 
-export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={}){return async function(req,res){
+export function makeAdminHandler({env=process.env,store,transportFactory,notifier=notifyPortal}={}){return async function(req,res){
  privateHeaders(res);const send=(status,body)=>res.status(status).json(body);const action=String(req.query?.action||'session');
  if(!['GET','POST'].includes(req.method)){res.setHeader('Allow','GET, POST');return send(405,{error:'Método no permitido.'});}
  if(req.method==='POST'&&!sameOrigin(req))return send(403,{error:'Origen de solicitud no permitido.'});
@@ -101,6 +102,15 @@ export function makeAdminHandler({env=process.env,store,notifier=notifyPortal}={
    return send(405,{error:'Acción o método no permitido.'});
   }
 
+  if(action==='impulsa'){
+   if(!profile?.owner)return send(403,{error:'Solo la cuenta del jefe puede administrar Impulsa.'});
+   if(req.method!=='POST')return send(405,{error:'Se requiere POST.'});
+   try{return send(200,await administerImpulsa(base,hash,readJson(req,65000),env,transportFactory));}
+   catch(error){
+    if(error.portalCode==='PORTAL_DATABASE_SETUP_REQUIRED')return send(503,{error:'Instala database/impulsa.sql en Supabase.'});
+    throw error;
+   }
+  }
   if(financeActions.includes(action)){
    if(!profile)return send(403,{error:'Las ganancias requieren una cuenta individual del equipo.'});
    if(action==='finance'&&req.method==='GET')return send(200,await readFinance(base,hash,req.query));

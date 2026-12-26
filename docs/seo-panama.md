@@ -4,7 +4,7 @@
 
 Dominio canónico: **https://www.jeycee.shop**. El nombre de marca es **Jey Cee**, tanto en el contenido visible como en los datos estructurados de la organización. Teléfono oficial: +507 6091-3544; ventas: business@jeycee.shop; soporte: support@jeycee.shop. No se inventa dirección física, presencia en Google Maps, clientes, premios, reseñas ni posiciones en buscadores.
 
-`npm run build` ejecuta Vite y `scripts/generate-site.mjs`. Genera 49 documentos HTML completos. Hay 39 URLs indexables, nueve páginas auxiliares con noindex y el 404. El HTML público incluye el menú, el pie y el contenido principal. Si JavaScript está desactivado se ofrece contacto directo y se ocultan los formularios.
+`npm run build` ejecuta Vite y `scripts/generate-site.mjs`. Genera 50 documentos HTML completos. Hay 39 URLs indexables, diez páginas auxiliares con noindex y el 404. El HTML público incluye el menú, el pie y el contenido principal. Si JavaScript está desactivado se ofrece contacto directo y se ocultan los formularios.
 
 En Vercel, `/api/site` renderiza las páginas públicas con la versión publicada del catálogo. El portal y las páginas transaccionales cargan su lógica aparte. La verificación local del build comprueba los archivos generados. Los estados HTTP, las redirecciones y las cabeceras reales se deben comprobar en el despliegue.
 

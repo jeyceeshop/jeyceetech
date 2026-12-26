@@ -1,0 +1,26 @@
+#admin-impulsa-panel{overflow-wrap:anywhere;min-width:0}
+#admin-impulsa-panel :is(h2,h3){font:600 21px/1.3 Manrope,sans-serif;letter-spacing:-.04em;margin:20px 0}
+#admin-impulsa-panel :is(p,span,dd,dt,label,summary){font-size:14px;line-height:1.55}
+#admin-impulsa-panel :is(fieldset,form){padding:0;border:0;min-width:0}
+#admin-impulsa-panel label{display:block;min-width:0;margin:10px 0;text-transform:none;letter-spacing:0}
+#admin-impulsa-panel :is(input:not([type=checkbox]),textarea,select){display:block;padding:12px 10px;width:100%;margin-top:6px;background:#181513;color:#f5eae0;border:1px solid #84634b;border-radius:4px;font:400 16px 'DM Sans',sans-serif;color-scheme:dark}
+#admin-impulsa-panel .ia-check{display:flex;gap:12px;align-items:center;margin:20px 0}
+#admin-impulsa-panel input[type=checkbox]{width:19px;height:19px;flex:none;accent-color:var(--accent)}
+#admin-impulsa-panel button,#admin-impulsa-panel .ia-tools a{padding:12px 16px;border-radius:4px;border:1px solid #8f6953;background:#30241c;color:#ffcfad;font-weight:600;font-size:14px}
+#admin-impulsa-panel button:is(:hover,:focus-visible),#admin-impulsa-panel form button:not([type=button]){background:var(--accent);color:#171413}
+#admin-impulsa-panel button:disabled{opacity:.55;cursor:default}
+#admin-impulsa-panel summary{cursor:pointer;color:var(--accent)}
+#admin-impulsa-panel dd{margin:0;white-space:pre-wrap}
+#admin-impulsa-panel dt{color:var(--accent)}
+.ia-tools,.ia-award{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:18px 0}
+.ia-tools label,.ia-award label{flex:1 1 180px}
+.ia-metrics,.ia-grid,.ia-charts,.ia-entry{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin:15px 0}
+.ia-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))}
+.ia-metrics div,.ia-charts article,#ia-detail{background:#231c17;padding:18px;border-radius:6px;font-size:14px}
+.ia-metrics strong,.ia-entry strong{display:block;margin-top:6px;font:600 22px Manrope,sans-serif}
+.ia-charts article{max-height:310px;overflow:auto}
+.ia-entry{width:100%;text-align:left;align-items:center}
+.ia-bar{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;margin:14px 0}
+#admin-impulsa-panel progress{width:100%;height:10px;accent-color:var(--accent)}
+#ia-photo img{max-width:100%;max-height:65vh;object-fit:contain}
+#ia-feedback:not(:empty){position:sticky;top:12px;padding:14px;z-index:3;background:#482e20;color:#fff3eb}

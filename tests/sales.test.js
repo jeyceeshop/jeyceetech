@@ -64,7 +64,7 @@ test('private SQL schema, permissions, sales stages, follow-ups, filters and con
   await pg.exec('grant all on public.reviews to authenticated,anon; grant usage on sequence public.portal_staff_activity_id_seq to authenticated,anon;');
   await install(pg,'portal-access');
   const tables=await run(`select relname,relrowsecurity from pg_class where relnamespace='public'::regnamespace and relkind='r'`);
-  assert.equal(tables.length,16);
+  assert.equal(tables.length,20);
   assert.ok(tables.every(t=>t.relrowsecurity));
   for(const role of ['anon','authenticated']){
    assert.deepEqual(await run(`select relname from pg_class where relnamespace='public'::regnamespace and relkind='r'

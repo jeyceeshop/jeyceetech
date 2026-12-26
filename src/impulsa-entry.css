@@ -1,0 +1,11 @@
+.imp-banner[hidden],header nav .imp-nav[hidden]{display:none!important}
+header nav a.imp-nav:not([hidden]){color:#211710;background:var(--accent);padding:10px 14px;display:inline-flex;align-items:center;gap:10px;font-weight:700;border-radius:3px;white-space:nowrap}
+header nav a.imp-nav:hover{color:var(--bg);background:#ffd6bb}
+.imp-banner{display:flex;align-items:center;gap:24px;margin:30px 5%;padding:28px 3%;border:1px solid #81513a;background:linear-gradient(105deg,#38251c,#1b1715 70%,#35231b);color:var(--text);transition:border-color .25s}
+.imp-banner img{filter:invert(1)}
+.imp-banner strong{font:500 clamp(22px,2.4vw,38px) Manrope,sans-serif;letter-spacing:-.045em}
+.imp-banner em{color:var(--accent);font-family:Georgia,serif}
+.imp-banner b{margin-left:auto;font-size:14px;color:var(--accent)}
+.imp-banner:hover{border-color:var(--accent)}
+@media(max-width:1100px){.imp-banner{display:grid;grid-template-columns:auto 1fr;gap:8px 18px}.imp-banner img{grid-row:span 3}.imp-banner b{margin:6px 0 0}.imp-banner span{font-size:13px}}
+@media(min-width:1025px) and (max-width:1250px){body>header nav:has(.imp-nav:not([hidden])){gap:12px}header nav a.imp-nav:not([hidden]){padding:8px}}

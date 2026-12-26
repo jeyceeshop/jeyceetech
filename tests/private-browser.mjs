@@ -1,4 +1,5 @@
 // No network listener. Every browser request is intercepted and backed by disposable SQL.
+import {makeImpulsaHandler} from '../server/impulsa.js';
 import {chromium} from 'playwright-core';
 import assert from 'node:assert/strict';
 import {readFile,mkdir} from 'node:fs/promises';
@@ -38,6 +39,7 @@ const config={
  transportFactory:()=>({async sendMail({to}){mail.push('smtp');return {accepted:[to]};}})
 };
 const api={
+ '/api/impulsa':makeImpulsaHandler(config),
  '/api/orders':makeOrdersHandler(config),
  '/api/reviews':reviewHandler,
  '/api/content':makeContentHandler(config),
@@ -110,6 +112,90 @@ async function snapshot(p,name){
  }
  await p.setViewportSize(initial);
 }
+async function checkImpulsa(){
+ const p=await pageAt(390),admin=await pageAt(1440);
+ await admin.goto(origin+'/admin');
+ await admin.fill('#admin-pin-login input[name=pin]','074926');
+ await admin.click('#admin-pin-login [type=submit]');
+ await admin.click('#tab-impulsa');
+ await admin.click('#ia-settings button');
+ await admin.waitForSelector('#ia-feedback:text("Convocatoria guardada")');
+ await p.goto(origin+'/impulsa');
+ await p.waitForSelector('#impulsa p:text("No hay una convocatoria")');
+ const draft=await admin.context().newPage();
+ await draft.goto(new URL(await admin.getAttribute('#admin-impulsa-panel a[target=_blank]','href'),origin).href);
+ await draft.waitForSelector('.imp-form');
+ assert.ok(await draft.locator('.imp-form [type=submit]').isDisabled());
+ if(output)await draft.screenshot({path:output+'/borrador.png'});
+ await draft.close();
+ await admin.click('#admin-impulsa-panel summary');
+ for(const [name,value] of [['starts','2020-01-01T00:00'],['ends','2099-01-01T00:00']])await admin.fill('#ia-settings [name='+name+']',value);
+ await admin.check('#ia-settings [name=reviewed]');
+ await admin.selectOption('#ia-settings [name=phase]','active');
+ await admin.click('#ia-settings button');
+ await admin.waitForSelector('#ia-picker option:has-text("Activa")',{state:'attached'});
+ await p.goto(origin+'/');
+ if(await p.locator('.christmas-dialog[open]').count())await p.keyboard.press('Escape');
+ await p.waitForSelector('.imp-banner');
+ await p.setViewportSize({width:1060,height:800});
+ await p.waitForSelector('header .imp-nav');
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await p.setViewportSize({width:390,height:844});
+ await p.goto(origin+'/impulsa?utm_source=instagram');
+ await p.waitForSelector('.imp-form');
+ await snapshot(p,'impulsa');
+ for(const width of [320,390,768,1024,1440]){
+  await p.setViewportSize({width,height:844});
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ }
+ await p.setViewportSize({width:390,height:844});
+ assert.equal(await p.locator('.imp-service').count(),21);
+ await p.click('[data-pick="desarrollo-web"]');
+ const form=p.locator('.imp-form');
+ const fill=async values=>{for(const [name,value] of Object.entries(values))await form.locator('[name='+name+']').fill(value);};
+ const choose=async values=>{for(const [name,value] of Object.entries(values))await form.locator('[name='+name+']').selectOption(value);};
+ const next=()=>form.locator('button:text("Continuar")').click();
+ await fill({name:'Prueba de navegador',email:'test@example.test',phone:'+507 61234567',district:'Distrito',town:'Barrio'});
+ await choose({province:'Panamá'});
+ await next();
+ await fill({business:'Prueba de validación',instagram:'@prueba',story:'Probando el registro de negocio.'});
+ await choose({category:'Otra',age:'Estoy comenzando',logo:'Sí',identity:'No',online:'Sí'});
+ await next();
+ assert.equal(await form.locator('[name=service]').inputValue(),'desarrollo-web');
+ await fill({challenge:'Reto de prueba',reason:'Motivo de prueba',impact:'Impacto de prueba'});
+ await form.locator('[name=photos]').setInputFiles('public/social-preview.jpg');
+ await next();
+ await form.locator('[name=terms]').check();
+ await form.locator('[name=privacy]').check();
+ assert.equal(await form.locator('[name=promoEmail]').isChecked(),false);
+ assert.equal(await form.locator('[name=promoPhone]').isChecked(),false);
+ await form.locator('[name=promoEmail]').check();
+ await p.waitForSelector('.antispam-question:text("Cuánto")');
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await submit(p,'.imp-form');
+ await p.waitForSelector('.imp-success:has-text("JC-IMP-0001")');
+ await admin.click('#admin-impulsa-panel [data-refresh]');
+ await admin.click('.ia-entry');
+ await admin.click('#ia-detail [data-photo]');
+ await admin.waitForSelector('#ia-photo img');
+ await snapshot(admin,'impulsa-admin');
+ for(const key of ['need','feasibility','impact'])await admin.selectOption('#ia-review [name='+key+']','4');
+ await admin.selectOption('#ia-review [name=status]','selected');
+ await admin.click('#ia-review [data-add]');
+ await admin.selectOption('.ia-award select','diseno-grafico');
+ await admin.fill('.ia-award input','200');
+ await admin.click('#ia-review button:text("Guardar evaluación")');
+ await admin.waitForSelector('#ia-feedback:text("Evaluación guardada")');
+ for(const format of ['xlsx','csv']){
+  const [download]=await Promise.all([admin.waitForEvent('download'),admin.click('[data-export='+format+']')]);
+  const bytes=await readFile(await download.path());
+  if(format==='xlsx')assert.equal(bytes.slice(0,2).toString(),'PK');
+  else assert.match(bytes.toString(),/JC-IMP-0001/);
+ }
+ await admin.context().close();
+ await p.context().close();
+ console.log('OK · Impulsa, activación privada, formulario, imágenes, evaluación y exportaciones');
+}
 async function checkChristmas(){
  const page=await pageAt(390);
  const greeting=page.getByRole('dialog',{name:'¡Feliz Navidad!'});
@@ -169,6 +255,7 @@ async function submit(p,selector){
 }
 try{
  if(output)await mkdir(output,{recursive:true});
+ await checkImpulsa();
  await checkChristmas();
  await checkPublicPages();
  const buyer=await pageAt(390),team=await pageAt(1440);
@@ -429,7 +516,7 @@ try{
  assert.equal(await buyer.locator('main a[href^="https://wa.me/"]').count(),1);
  console.log('OK · impresión aislada, alta y baja de movimiento, sesión caducada, contingencia de catálogo y reseñas');
  console.log('OK · filtros, contenido, finanzas, directorio, cierre de sesión y moderación local');
- assert.equal(mail.filter(m=>m==='smtp').length,3);
+ assert.equal(mail.filter(m=>m==='smtp').length,4);
  if(violations.length)throw Error('Accessibility or presentation failures: '+JSON.stringify(violations).slice(0,1800));
  assert.deepEqual(errors,[]);
  console.log('OK · contacto comercial, soporte separado, conversión, importes, 84 combinaciones, 0 salidas de red');

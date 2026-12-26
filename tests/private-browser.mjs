@@ -142,15 +142,14 @@ async function checkImpulsa(){
  await admin.waitForSelector('#ia-picker option:has-text("Activa")',{state:'attached'});
  await p.goto(origin+'/?utm_source=instagram');
  if(await p.locator('.christmas-dialog[open]').count())await p.keyboard.press('Escape');
- await p.waitForSelector('.imp-banner');
- assert.equal(await p.locator('.imp-banner').getAttribute('href'),origin+'/impulsa?utm_source=instagram');
+ assert.equal(await p.locator('.imp-banner,main a[href*="/impulsa"]').count(),0);
  for(const width of [1060,390]){
   await p.setViewportSize({width,height:800});
   assert.equal(await p.locator('header nav a[href*="/impulsa"]').count(),0);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }
  await p.setViewportSize({width:390,height:844});
- await p.click('.imp-banner');
+ await p.goto(origin+'/impulsa?utm_source=instagram');
  await p.waitForSelector('.imp-form');
  await p.locator('.imp-art').evaluate(img=>img.decode());
  assert.ok(await p.locator('.imp-art').evaluate(img=>img.getBoundingClientRect().bottom<=innerHeight));
@@ -238,13 +237,10 @@ async function checkChristmas(){
  assert.equal(await page.locator('.christmas-snow,.year-greeting').count(),0);
  await page.setViewportSize({width:390,height:844});
  await page.goto(origin+'/');
- const clock=page.getByRole('timer');
- await clock.waitFor();
- assert.equal(await clock.innerText(),'06d 00h 00m 00s');
  assert.equal(await greeting.count(),0);
- assert.equal(await page.locator('.year-dedication strong').textContent(),'2027');
+ assert.equal(await page.locator('.year-greeting,.year-dedication,.year-clock').count(),0);
  await page.locator('.home-visual img').evaluate(img=>img.decode());
- assert.match(await page.locator('.home-visual img').evaluate(img=>img.currentSrc),/jey-cee-2027/);
+ assert.match(await page.locator('.home-visual img').evaluate(img=>img.currentSrc),/jey-cee-marble/);
  const snow=page.locator('.christmas-snow span').first();
  assert.equal(await snow.evaluate(el=>getComputedStyle(el).animationName),'none');
  await page.emulateMedia({reducedMotion:'no-preference'});
@@ -252,21 +248,16 @@ async function checkChristmas(){
  assert.equal(await snow.evaluate(el=>getComputedStyle(el).animationPlayState),'paused');
  await page.getByRole('button',{name:'Reanudar animaciones'}).click();
  assert.equal(await snow.evaluate(el=>getComputedStyle(el).animationPlayState),'running');
- await setTime('2026-12-31T23:59:59');
- await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
- assert.equal(await clock.innerText(),'00d 00h 00m 01s');
  await setTime('2027-01-01T00:00:00');
- await page.getByText('¡Feliz Año Nuevo!',{exact:true}).waitFor();
- assert.equal(await clock.count(),0);
- assert.equal(await page.locator('.christmas-snow').count(),1);
- await setTime('2027-01-07T00:00:00');
- await page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+ await page.reload();
+ assert.equal(await page.getByRole('timer').count(),0);
+ assert.equal(await page.getByText('¡Feliz Año Nuevo!',{exact:true}).count(),0);
  assert.equal(await page.locator('.year-greeting,.year-dedication').count(),0);
  assert.equal(await page.locator('.christmas-snow').count(),1);
  assert.equal(await page.locator('header .brand--christmas').count(),1);
  assert.match(await page.locator('.home-visual img').getAttribute('src'),/jey-cee-marble/);
  await page.context().close();
- console.log('OK · Navidad, nieve, pausa, cuenta regresiva y Año Nuevo en horario de Panamá');
+ console.log('OK · Gorro y nieve sin anuncio de Año Nuevo y saludo limitado al 25 en Panamá');
 }
 async function checkPublicPages(){
  const page=await pageAt(390);

@@ -8,6 +8,8 @@ import './estimator.css';
 import './about-founder.css';
 import './portal.css';
 import './home-hero.css';
+import './motion.css';
+import {initMotion} from './motion.js';
 
 const path=location.pathname.replace(/\/+$/,'')||'/';
 
@@ -22,6 +24,8 @@ if(!isPublic){
 if(isPublic){
  initMothersDayGreeting();
  initChristmas();
+ initMotion();
+ if(document.querySelector('.project-cover'))import('./art-viewer.js').then(m=>m.initArtViewer());
 }
 if(path==='/impulsa'||document.querySelector('.imp-banner'))import('./impulsa-entry.js').then(m=>m.initImpulsa(path));
 const nav=document.querySelector('nav');

@@ -6,6 +6,10 @@ import {guides} from '../src/resources.js';
 import {renderPage} from '../src/pages.js';
 import {renderHome} from '../src/home.js';
 import {seoFor,seoHead,structuredData,indexablePaths,staticPaths,breadcrumbsFor,site} from '../src/seo.js';
+test('only published public pages opt into motion, subject to the device preference',()=>{
+ for(const path of indexablePaths)assert.match(seoHead(path),/prefers-reduced-motion: no-preference\)">@view-transition/,path);
+ for(const path of ['/admin','/checkout','/seguimiento','/unknown'])assert.doesNotMatch(seoHead(path),/@view-transition/,path);
+});
 test('every public page has unique local SEO with canonical query and fragment removal',()=>{
  const publicCount=34+projects.length;assert.equal(indexablePaths.length,publicCount);assert.equal(new Set(indexablePaths).size,publicCount);const titles=new Set(),descriptions=new Set();
  for(const path of indexablePaths){const meta=seoFor(path+'?utm_source=test#private');assert.equal(meta.found,true);assert.equal(meta.noindex,undefined);assert.equal(meta.url,site.origin+(path==='/'?'/':path));titles.add(meta.title);descriptions.add(meta.description);assert.ok(seoHead(path).includes('og:locale'));}

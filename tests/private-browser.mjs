@@ -304,6 +304,65 @@ async function checkAdminWorkspace(){
  await p.context().close();
  console.log('OK · menú móvil, filtros, ficha, historial, archivo y restauración');
 }
+async function checkPublicMotion(){
+ for(const width of [390,1440]){
+  const p=await pageAt(width);
+  await p.clock.setFixedTime(new Date('2026-12-27T12:00:00-05:00'));
+  await p.addInitScript(()=>addEventListener('pagereveal',event=>{
+   const transition=event.viewTransition;
+   if(!transition)return;
+   window.artworkTransition=transition.ready.then(()=>{
+    const targets=document.getAnimations().map(anim=>anim.effect.pseudoElement);
+    return ['group','new'].every(part=>targets.includes('::view-transition-'+part+'(jc-art)'));
+   });
+  }));
+  await p.emulateMedia({reducedMotion:'no-preference'});
+  await p.goto(origin+'/');
+  await p.waitForSelector('html.jc-motion');
+  await p.evaluate(()=>scrollTo({top:375,behavior:'instant'}));
+  await p.waitForFunction(()=>new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.home-visual img')).transform).m42>5);
+  await p.emulateMedia({reducedMotion:'reduce'});
+  await p.waitForFunction(()=>!document.documentElement.classList.contains('jc-motion'));
+  assert.equal(await p.locator('.home-visual img').evaluate(el=>getComputedStyle(el).transform),'none');
+  if(width>390)await p.emulateMedia({reducedMotion:'no-preference'});
+  await p.goto(origin+'/portafolio?categoria=branding');
+  const image=p.locator('.portfolio-card[href="/portafolio/marea-estudio"] img');
+  if(width===390)await image.tap();
+  else{
+   await image.hover({position:{x:20,y:20}});
+   await p.waitForFunction(()=>document.querySelector('.portfolio-card img[style*="--pan-x"]'));
+   await image.click();
+  }
+  await p.waitForURL(origin+'/portafolio/marea-estudio');
+  const shared=await p.evaluate(()=>window.artworkTransition);
+  if(width===390)assert.equal(shared,undefined);
+  else if(await p.evaluate(()=>'CSSViewTransitionRule' in window))assert.equal(shared,true);
+  const trigger=p.getByRole('button',{name:'Ampliar imagen'});
+  if(width===390)await trigger.tap();
+  else await trigger.click();
+  const dialog=p.getByRole('dialog',{name:'MAREA'});
+  await dialog.waitFor();
+  if(width===390)await snapshot(p,'project-viewer');
+  await dialog.getByRole('button',{name:'Acercar'}).click();
+  const stage=dialog.locator('.jc-inspection');
+  const left=await stage.evaluate(el=>el.scrollLeft);
+  assert.ok(left>0);
+  await p.keyboard.press('ArrowRight');
+  await p.waitForFunction(x=>document.querySelector('.jc-inspection').scrollLeft>x,left);
+  if(width===390)await stage.locator('img').tap();
+  else await stage.locator('img').click();
+  await dialog.getByRole('button',{name:'Acercar'}).waitFor();
+  await p.keyboard.press('Escape');
+  await dialog.waitFor({state:'detached'});
+  assert.ok(await trigger.evaluate(el=>el===document.activeElement));
+  await p.goBack();
+  await p.waitForURL(origin+'/portafolio?categoria=branding');
+  await p.locator('[data-portfolio-filter="branding"][aria-pressed="true"]').waitFor();
+  assert.equal(await p.locator('.portfolio-card:visible').count(),3);
+  await p.context().close();
+ }
+ console.log('OK · escultura, movimiento reducido, transición, visor, teclado, tacto y filtros');
+}
 async function checkPublicPages(){
  const page=await pageAt(390);
  const widths=[320,390,768,1024,1440];
@@ -333,6 +392,7 @@ async function submit(p,selector){
 }
 try{
  if(output)await mkdir(output,{recursive:true});
+ await checkPublicMotion();
  await checkImpulsa();
  await checkChristmas();
  await checkAdminWorkspace();

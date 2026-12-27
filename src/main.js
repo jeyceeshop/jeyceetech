@@ -7,6 +7,7 @@ import './home-sections.css';
 import './estimator.css';
 import './about-founder.css';
 import './portal.css';
+import './home-hero.css';
 
 const path=location.pathname.replace(/\/+$/,'')||'/';
 

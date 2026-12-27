@@ -11,6 +11,23 @@ import {quoteWhatsApp} from '../src/whatsapp.js';
 const template='<html><head><!--SEO_HEAD--></head><body><nav><!--APP_NAV--></nav><main id="main-content"><!--APP_MAIN--></main><footer><!--APP_FOOTER--></footer></body></html>';
 const serviceData=slug=>structuredData('/servicios/'+slug)['@graph'].find(item=>item['@type']==='Service');
 
+test('homepage has one static sculpture, editable copy and direct links',()=>{
+ const content=defaultContent();
+ const hero=()=>renderSite(template,'/',{content,version:1}).split('<section class="home-hero"')[1].split('</section>')[0];
+ try{
+  const initial=hero();
+  assert.equal(initial.match(/class="home-visual"/g)?.length,1);
+  assert.match(initial,/src="\/jey-cee-marble\.webp"/);
+  assert.match(initial,/Ideas que <em>crecen\.<\/em>/);
+  assert.doesNotMatch(initial,/data-edition|scene-controls|<button|01 \/ 03/);
+  for(const url of [quoteWhatsApp(),'/servicios','/servicios#cotizador'])assert.ok(initial.includes('href="'+url+'"'));
+  content.home.emphasis='Tu marca avanza.';
+  content.home.description='Diseño & tecnología';
+  assert.match(hero(),/Tu marca <em>avanza\.<\/em>/);
+  assert.match(hero(),/Diseño &amp; tecnología/);
+ }finally{renderSite(template,'/',{content:defaultContent(),version:0});}
+});
+
 test('public pages reuse published HTML without shipping a second copy of the catalog',()=>{
  const content=defaultContent();
  content.home.title='Prueba de edición';

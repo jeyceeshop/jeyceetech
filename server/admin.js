@@ -148,7 +148,7 @@ export function makeAdminHandler({env=process.env,store,transportFactory,notifie
   const db=profile?{...base,...base.asStaff(hash)}:base;
   const signature=profile?{staffName:profile.name,staffRole:profile.title}:null;
   if(action==='list'&&req.method==='GET'){
-   const kind=['order','ticket'].includes(req.query?.kind)?req.query.kind:'',status=serviceStatuses.some(s=>s.id===req.query?.status)?req.query.status:'';
+   const kind=['order','ticket'].includes(req.query?.kind)?req.query.kind:'',status=req.query?.status==='active'||serviceStatuses.some(s=>s.id===req.query?.status)?req.query.status:'';
    const rawSearch=String(req.query?.search||'').replace(/[^\p{L}\p{N} @._+-]/gu,'').slice(0,80),search=/^(?:JC-)?\d{4,8}$/i.test(rawSearch)?storageReference(rawSearch.toUpperCase()):rawSearch,page=Math.max(0,Math.min(10000,parseInt(req.query?.page,10)||0));
    const archived=req.query?.archived==='true',stats=await db.stats();
    const archiveAvailable=Number.isInteger(stats.archived);

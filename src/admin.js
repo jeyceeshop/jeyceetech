@@ -1,3 +1,5 @@
+import {inbox,inboxEntry,initials,statusOptions,bindFilters} from './admin-inbox.js';
+import {symbol} from './admin-identity.js';
 import {initSales} from './sales.js';
 import {salesAccess} from './sales-data.js';
 import {initAdminFinance} from './admin-finance.js';
@@ -24,52 +26,25 @@ async function api(action,params={},data){
  }
 }
 const workspaceViews=[['requests','Solicitudes'],['sales','Comercial'],['agenda','Agenda y tareas'],['finance','Mis ganancias'],['impulsa','Impulsa Panamá'],['content','Contenido'],['staff','Equipo']];
-const statusOptions=selected=>serviceStatuses.map(({id,label})=>`<option value="${id}" ${id===selected?'selected':''}>${label}</option>`).join('');
-const emptyDetail='<div class="admin-detail-empty"><h2>Selecciona una solicitud</h2><p>Abre un pedido o ticket de la bandeja para ver su información, responder o preparar una propuesta.</p></div>';
 
 function workspace(demo,profile,views){
  return `<div class="admin-shell">
   <aside class="admin-rail" aria-label="Espacio de trabajo">
-   <div class="admin-rail-nav" role="group" aria-label="Secciones de administración">
-    ${views.map(([id,label],index)=>`<button type="button" class="admin-nav-item" id="tab-${id}" aria-pressed="${index===0}" aria-controls="admin-${id}-panel">${label}</button>`).join('')}
+   <span class="desk-nav-label">Espacio de trabajo</span>
+   <button class="desk-menu" type="button" aria-controls="desk-sections" aria-expanded="false">
+    ${symbol('menu')}<span>Secciones</span>${symbol('open')}
+   </button>
+   <div class="admin-rail-nav" id="desk-sections" role="group" aria-label="Secciones de administración">
+    ${views.map(([id,label],index)=>`<button type="button" class="admin-nav-item" id="tab-${id}" aria-pressed="${index===0}" aria-controls="admin-${id}-panel">${symbol(id)}${label}</button>`).join('')}
    </div>
    <div class="admin-rail-actions">
-    ${profile?`<div class="admin-profile"><strong>${esc(profile.name)}</strong><span>${esc(profile.title)}</span></div>`:'<button type="button" class="portal-small-button" id="admin-signature-open">Configurar firma</button>'}
-    ${demo?'':'<button type="button" class="portal-small-button" id="admin-logout">Cerrar sesión</button>'}
+    ${profile?`<div class="admin-profile"><span class="desk-initials" aria-hidden="true">${initials(profile.name)}</span><strong>${esc(profile.name)}</strong><span>${esc(profile.title)}</span></div>`:`<button type="button" class="portal-small-button" id="admin-signature-open" aria-label="Configurar firma">${symbol('sign')}<span>Configurar firma</span></button>`}
+    ${demo?'':`<button type="button" class="portal-small-button" id="admin-logout" aria-label="Cerrar sesión" title="Cerrar sesión">${symbol('logout')}<span>Cerrar sesión</span></button>`}
    </div>
   </aside>
   <div class="admin-canvas">
    <p id="admin-status-message" role="status"></p>
-   <section id="admin-requests-panel" aria-labelledby="admin-requests-title" hidden>
-    <div class="admin-page-heading">
-     <div><h1 id="admin-requests-title">Solicitudes</h1><p>Gestiona pedidos, tickets y propuestas del equipo.</p></div>
-     <button type="button" class="portal-small-button" id="admin-refresh">Actualizar bandeja</button>
-    </div>
-    <div class="portal-metrics" id="admin-metrics" aria-label="Resumen de solicitudes"></div>
-    <div class="admin-workspace">
-     <section class="admin-inbox" aria-labelledby="admin-inbox-title">
-      <div class="admin-inbox-heading"><h2 id="admin-inbox-title">Bandeja</h2><span id="admin-page"></span></div>
-      <div class="admin-detail-tabs admin-inbox-tabs" id="admin-inbox-tabs" role="group" aria-label="Vista de solicitudes" hidden>
-       <button type="button" id="admin-inbox-active" aria-pressed="true">En bandeja</button>
-       <button type="button" id="admin-inbox-archived" aria-pressed="false">Archivadas</button>
-      </div>
-      <form class="admin-filters" id="admin-search" data-portal-form>
-       <label class="admin-search-field">Buscar<input name="search" type="search" placeholder="Referencia, cliente o servicio" maxlength="80"></label>
-       <button type="submit" class="portal-small-button">Buscar</button>
-       <label>Tipo<select id="admin-kind"><option value="">Todos</option><option value="order">Pedidos</option><option value="ticket">Tickets</option></select></label>
-       <label>Estado<select id="admin-status"><option value="">Todos los estados</option>${statusOptions('')}</select></label>
-      </form>
-      <div id="admin-list"></div>
-      <div class="admin-pagination">
-       <button type="button" id="admin-previous" class="portal-small-button" disabled>Anterior</button>
-       <button type="button" id="admin-next" class="portal-small-button" disabled>Siguiente</button>
-      </div>
-     </section>
-     <section id="admin-detail" class="admin-detail panel" tabindex="-1" aria-label="Detalle de la solicitud">
-      ${emptyDetail}
-     </section>
-    </div>
-   </section>
+   ${inbox()}
    <section id="admin-sales-panel" aria-label="Seguimiento comercial" hidden></section>
    <section id="admin-agenda-panel" class="panel" hidden></section>
    <section id="admin-finance-panel" class="panel" hidden></section>
@@ -93,16 +68,6 @@ function workspace(demo,profile,views){
  </div>`;
 }
 
-function inboxEntry(entry,selected){
- const active=selected===entry.reference;
- return `<button type="button" class="admin-entry${active?' is-selected':''}" aria-pressed="${active}" data-reference="${esc(entry.reference)}">
-  <span class="admin-entry-top"><span>${entry.kind==='order'?'Pedido':'Ticket'} · ${esc(entry.reference)}</span><span>${dateLabel(entry.archived_at||entry.updated_at)}</span></span>
-  <b>${esc(entry.name)}</b><span>${esc(entry.service)}${entry.plan?' · '+esc(entry.plan):''}</span>
-  ${badge(entry.status)}
-  ${entry.mail_status==='failed'?'<small class="portal-warning">La notificación inicial por correo no pudo confirmarse.</small>':''}
- </button>`;
-}
-
 function requestDetail(entry,messages,allowQuotes){
  const phone=String(entry.phone||'').replace(/\D/g,'');
  const views=[['summary','Información'],['thread','Conversación']];
@@ -117,7 +82,8 @@ function requestDetail(entry,messages,allowQuotes){
  if(entry.due_date)facts.push(['Fecha objetivo',dateLabel(entry.due_date)]);
  if(entry.archived_at)facts.push(['Archivada',dateLabel(entry.archived_at)]);
  facts.push(['Base estimada',entry.price===null?'A cotización':'$'+Number(entry.price).toFixed(2)+' USD'+(entry.coupon?' · '+esc(entry.coupon):'')],['Creado',dateLabel(entry.created_at)]);
- return `<div class="admin-detail-head">
+ return `<button type="button" class="desk-back" data-back>${symbol('back')} Volver a la lista</button>
+ <div class="admin-detail-head">
   <div><p class="admin-record-ref">${entry.kind==='order'?'Pedido':'Ticket'} · ${esc(entry.reference)}</p><h2>${esc(entry.name)}</h2>
   <p class="admin-service">${esc(entry.service)}${entry.plan?' · '+esc(entry.plan):''}</p></div>
   <div class="admin-request-actions">
@@ -160,7 +126,7 @@ export async function initAdmin({demo=false}={}){
  const request=demo?(await import('./portal-demo.js')).demoRequest:api;
  let selected=null,detailView='summary',page=0,archivedInbox=false,staffName='',staffRole='';
  let listVersion=0,detailVersion=0;
- let openSignature,profile=null;
+ let openSignature,profile=null,updateFilters;
  const find=selector=>app.querySelector(selector);
  const notice=message=>{const box=find('#admin-status-message');if(box)box.textContent=message;};
 
@@ -183,11 +149,25 @@ export async function initAdmin({demo=false}={}){
   archivedInbox=false;
   listVersion++;
   detailVersion++;
+  const menu=find('.desk-menu');
+  const nav=find('#desk-sections');
+  const expanded=()=>menu.getAttribute('aria-expanded')==='true';
+  function closeMenu(){
+   menu.setAttribute('aria-expanded','false');
+   if(nav.contains(document.activeElement)&&menu.offsetWidth)menu.focus({preventScroll:true});
+  }
+  menu.onclick=()=>menu.setAttribute('aria-expanded',String(!expanded()));
+  find('.admin-rail').onkeydown=event=>{
+   if(event.key==='Escape'&&expanded())closeMenu();
+  };
   function tab(view){
    views.forEach(([id])=>{
     find('#admin-'+id+'-panel').hidden=id!==view;
     find('#tab-'+id).setAttribute('aria-pressed',String(id===view));
    });
+   const active=find('#tab-'+view);
+   menu.querySelector('span').textContent=active.textContent;
+   closeMenu();
    notice('');
   }
   const agendaButton=find('#tab-agenda'), requestsButton=find('#tab-requests'), contentButton=find('#tab-content'), teamButton=find('#tab-staff');
@@ -264,7 +244,7 @@ export async function initAdmin({demo=false}={}){
     const name=signatureForm.elements.staffName.value.trim(),role=signatureForm.elements.staffRole.value.trim();
     if(name.length<2||role.length<2){signatureStatus.textContent='Completa tu nombre y cargo.';return;}
     staffName=name;staffRole=role;
-    signatureButton.textContent='Editar firma';
+    signatureButton.querySelector('span').textContent='Editar firma';signatureButton.setAttribute('aria-label','Editar firma');
     signature.close();
     notice('Firma guardada para esta sesión.');
    };
@@ -284,14 +264,17 @@ export async function initAdmin({demo=false}={}){
   find('#admin-inbox-active').onclick=()=>switchInbox(false);
   find('#admin-inbox-archived').onclick=()=>switchInbox(true);
   find('#admin-refresh').onclick=()=>load();
+  updateFilters=bindFilters(app,(archived=archivedInbox)=>{
+   if(archived!==archivedInbox){switchInbox(archived);return;}
+   page=0;
+   load();
+  });
   const logout=find('#admin-logout');
   if(logout)logout.onclick=async()=>{
    logout.disabled=true;
    try{await request('logout',{},{});location.assign('/admin');}
    catch(error){notice(error.message);logout.disabled=false;}
   };
-  for(const selector of ['#admin-kind','#admin-status'])find(selector).onchange=()=>{page=0;load();};
-  find('#admin-search').onsubmit=event=>{event.preventDefault();page=0;load();};
   find('#admin-previous').onclick=()=>{page=Math.max(0,page-1);load();};
   find('#admin-next').onclick=()=>{page++;load();};
   find('#admin-list').onclick=event=>{
@@ -313,12 +296,16 @@ export async function initAdmin({demo=false}={}){
   selected=null;
   detailView='summary';
   detailVersion++;
-  find('#admin-detail').innerHTML=emptyDetail;
+  const panel=find('#admin-detail');
+  panel.hidden=true;
+  panel.replaceChildren();
   updateSelected();
  }
 
  async function load(){
   const version=++listVersion;
+  updateFilters(archivedInbox);
+  find('#admin-refresh').setAttribute('aria-busy','true');
   notice('Cargando solicitudes…');
   find('#admin-next').disabled=true;
   find('#admin-previous').disabled=true;
@@ -327,22 +314,26 @@ export async function initAdmin({demo=false}={}){
     kind:find('#admin-kind').value,status:find('#admin-status').value,
     search:find('#admin-search').elements.search.value,page:String(page),archived:String(archivedInbox)
    });
-   if(version!==listVersion)return;
+   if(version!==listVersion||!find('#admin-list'))return;
    if(!data.entries.length&&page>0){page=0;return load();}
    find('#admin-inbox-tabs').hidden=!data.archiveAvailable;
    if(data.archiveAvailable)find('#admin-inbox-archived').textContent='Archivadas ('+data.stats.archived+')';
-   const metrics=[['Pedidos',data.stats.orders],['Tickets',data.stats.tickets],['Activos',data.stats.active],['Esperando al cliente',data.stats.waiting]];
-   find('#admin-metrics').innerHTML=metrics.map(([label,value])=>`<article><span>${label}</span><strong>${esc(value)}</strong></article>`).join('');
+   find('#admin-inbox-title').hidden=data.archiveAvailable;
+   find('#admin-inbox-active').textContent='Bandeja ('+(data.stats.orders+data.stats.tickets)+')';
+   updateFilters(archivedInbox,data.stats);
    const noResults=archivedInbox?'No hay solicitudes archivadas para estos filtros.':'No hay solicitudes para estos filtros.';
    find('#admin-list').innerHTML=data.entries.length?data.entries.map(entry=>inboxEntry(entry,selected)).join(''):`<p class="portal-empty">${noResults}</p>`;
    find('#admin-page').textContent='Página '+(page+1);
+   find('.desk-columns').hidden=!data.entries.length;
+   find('.admin-pagination').hidden=page===0&&!data.hasMore;
    find('#admin-previous').disabled=page===0;
    find('#admin-next').disabled=!data.hasMore;
    notice('');
   }catch(error){
    if(version!==listVersion)return;
    notice(error.message);
-   if(error.status===401)find('#admin-detail').innerHTML='<p>La sesión expiró. <a href="/admin">Vuelve a iniciar sesión.</a></p>';
+  }finally{
+   if(version===listVersion)find('#admin-refresh')?.removeAttribute('aria-busy');
   }
  }
 
@@ -357,12 +348,18 @@ export async function initAdmin({demo=false}={}){
   const version=++detailVersion;
   try{
    const {entry,messages}=await request('detail',{reference});
-   if(version!==detailVersion)return;
+   if(version!==detailVersion||!find('#admin-detail'))return;
    if(selected!==reference)detailView='summary';
    selected=reference;
    const detail=find('#admin-detail');
    const allowQuotes=!demo&&canAccess(profile,'proposals');
    detail.innerHTML=requestDetail(entry,messages,allowQuotes);
+   detail.hidden=false;
+   detail.querySelector('[data-back]').onclick=()=>{
+    const active=find('#admin-list .is-selected')||find('#admin-search input');
+    clearDetail();
+    active.focus();
+   };
    const archiveButton=detail.querySelector('[data-request-archive]');
    if(archiveButton)archiveButton.onclick=async()=>{
     const restoring=Boolean(entry.archived_at);
@@ -432,9 +429,9 @@ export async function initAdmin({demo=false}={}){
     };
    }
    updateSelected();
-   if(focus){
+   if(focus&&!find('#admin-requests-panel').hidden){
     detail.focus({preventScroll:true});
-    if(innerWidth<980)detail.scrollIntoView({block:'start',behavior:'instant'});
+    detail.scrollIntoView({block:'start',behavior:'instant'});
    }
   }catch(error){if(version===detailVersion)notice(error.message);}
  }
@@ -452,7 +449,8 @@ export async function initAdmin({demo=false}={}){
   reveal.onclick=()=>{
    const visible=field.type==='password';
    field.type=visible?'text':'password';
-   reveal.textContent=(visible?'Ocultar ':'Mostrar ')+label;
+   reveal.innerHTML=symbol(visible?'hide':'eye');
+   reveal.setAttribute('aria-label',(visible?'Ocultar ':'Mostrar ')+label);
    reveal.setAttribute('aria-pressed',String(visible));
   };
   form.onsubmit=async event=>{

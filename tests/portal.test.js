@@ -37,6 +37,21 @@ test('Supabase connection tolerates copied outer whitespace without exposing the
  let called;const db=makePortalStore({...env,SUPABASE_URL:' https://example.supabase.co/ \n',SUPABASE_SERVICE_ROLE_KEY:' test-key \n'},async(url,options)=>{called={url,options};return new Response(JSON.stringify({orders:0}),{status:200,headers:{'Content-Type':'application/json'}});});
  assert.deepEqual(await db.stats(),{orders:0});assert.equal(called.url,'https://example.supabase.co/rest/v1/rpc/portal_stats');assert.equal(called.options.headers.apikey,'test-key');assert.equal(called.options.headers.Authorization,'Bearer test-key');
 });
+test('the active inbox filter matches the non-closed total before pagination',async()=>{
+ const calls=[];
+ const db=makePortalStore(env,async url=>{
+  calls.push(new URL(url).searchParams);
+  return Response.json([]);
+ });
+ for(const status of ['active','waiting_client','']){
+  await db.list({status,page:1,archiveAvailable:true,archived:false});
+ }
+ assert.deepEqual(calls.map(params=>params.get('status')),['not.in.(completed,cancelled)','eq.waiting_client',null]);
+ for(const params of calls){
+  assert.equal(params.get('offset'),'50');
+  assert.equal(params.get('archived_at'),'is.null');
+ }
+});
 test('admin reports rejected Supabase credentials and missing SQL without exposing database error details',async()=>{
  for(const [status,code,expected] of [[401,'PGRST301','SUPABASE_ACCESS_REJECTED'],[404,'PGRST202','PORTAL_DATABASE_SETUP_REQUIRED']]){
   const db=makePortalStore(env,async()=>new Response(JSON.stringify({code,message:'RAW_DATABASE_DETAIL_PRIVATE',details:'do-not-show'}),{status,headers:{'Content-Type':'application/json'}}));

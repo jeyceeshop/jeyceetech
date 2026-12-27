@@ -48,7 +48,7 @@ export async function demoRequest(action,params={},data={}){
  if(action==='list'){
   const inbox=rows.filter(entry=>!entry.archived_at);
   const filtered=rows.filter(entry=>Boolean(entry.archived_at)===(params.archived==='true')&&
-   (!params.kind||entry.kind===params.kind)&&(!params.status||entry.status===params.status)&&
+   (!params.kind||entry.kind===params.kind)&&(!params.status||(params.status==='active'?!['completed','cancelled'].includes(entry.status):entry.status===params.status))&&
    (!params.search||[entry.reference,entry.name,entry.service].join(' ').toLowerCase().includes(params.search.toLowerCase())));
   return {entries:structuredClone(filtered), archiveAvailable:true, hasMore:false, stats:{
    orders:inbox.filter(entry=>entry.kind==='order').length,

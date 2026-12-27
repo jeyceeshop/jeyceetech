@@ -1,31 +1,39 @@
+import {symbol,engraving} from './admin-identity.js';
+
+function accessForm(field){
+ const pin=field==='pin',label=pin?'PIN':'Contraseña de administración';
+ return `<form id="${pin?'admin-pin-login':'admin-login'}" method="post" data-portal-form hidden>
+  <label for="access-${field}">${label}</label>
+  <div class="access-field">
+   ${symbol('lock')}
+   <input id="access-${field}" type="password" name="${field}" required autocomplete="current-password"
+    ${pin?'inputmode="numeric" pattern="(?:[0-9]{6}|[0-9]{8})" maxlength="8" placeholder="Tu PIN"':'maxlength="1024" placeholder="Tu contraseña"'} aria-describedby="admin-login-status">
+   <button type="button" ${pin?'':'id="admin-show-password"'} data-reveal="${field}" aria-label="Mostrar ${pin?'PIN':'contraseña'}" aria-pressed="false">${symbol('eye')}</button>
+  </div>
+  <button class="button light" type="submit">Iniciar sesión ${symbol('next')}</button>
+ </form>`;
+}
+
 export function adminPage(demo=false){
  return `<div class="admin-view">
   <div class="admin-masthead">
    <a class="admin-wordmark" href="/admin"><img src="/mark.svg" width="26" height="29" alt=""> <span>JEY CEE</span></a>
-   <a class="text-link" href="/">Volver al sitio <span aria-hidden="true">↗</span></a>
+   <a class="text-link admin-return" href="/">Volver al sitio <span aria-hidden="true">↗</span></a>
   </div>
   ${demo?`<aside class="admin-demo-notice"><p><strong>Demostración</strong> · Datos ficticios. Los cambios se borran al recargar.</p><a class="text-link" href="/admin">Ir al acceso privado <span aria-hidden="true">↗</span></a></aside>`:''}
   <div id="admin-app" data-demo="${demo}">
    <section class="admin-sign-in">
     <div class="admin-sign-in-intro">
-     <h1>Administración</h1>
-     <p>Gestiona solicitudes, organiza las tareas del equipo y mantén al día la web de Jey Cee.</p>
+     <img class="access-art" src="/jey-cee-marble.webp" srcset="/jey-cee-marble-640.webp 640w, /jey-cee-marble.webp 1254w" sizes="(max-width: 760px) 100vw, 54vw" width="1254" height="1254" alt="">
+     ${engraving()}
+     <p lang="en">Luxury in<br><em>Every Detail.</em></p>
     </div>
-    ${demo?'<p role="status">Cargando demostración…</p>':`<div class="panel admin-sign-in-card">
-     <h2>Entrar al portal</h2>
-     <form id="admin-login" method="post" data-portal-form hidden>
-      <label>Contraseña de administración
-       <input name="password" type="password" required autocomplete="current-password" maxlength="1024" aria-describedby="admin-login-status">
-      </label>
-      <button type="button" class="portal-small-button" id="admin-show-password" data-reveal="password" aria-pressed="false">Mostrar contraseña</button>
-      <button class="button light" type="submit">Iniciar sesión <span aria-hidden="true">↗</span></button>
-     </form>
-     <form id="admin-pin-login" method="post" data-portal-form hidden>
-      <label>PIN<input type="password" name="pin" inputmode="numeric" pattern="(?:[0-9]{6}|[0-9]{8})" required autocomplete="current-password" maxlength="8" aria-describedby="admin-login-status"></label>
-      <button type="button" class="portal-small-button" data-reveal="pin" aria-pressed="false">Mostrar PIN</button>
-      <button class="button light" type="submit">Iniciar sesión <span aria-hidden="true">↗</span></button>
-     </form>
+    ${demo?'<h1>Demostración del portal</h1>':`<div class="admin-sign-in-card">
+     <span class="desk-eyebrow">Administración</span>
+     <h1>Portal del <em>equipo.</em></h1>
      <p id="admin-login-status" role="status">Comprobando acceso…</p>
+     ${accessForm('password')}
+     ${accessForm('pin')}
     </div>`}
    </section>
   </div>

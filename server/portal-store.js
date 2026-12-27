@@ -78,7 +78,7 @@ export function makePortalStore(env=process.env,fetcher=fetch){
    });
    if(archiveAvailable)params.set('archived_at',archived?'not.is.null':'is.null');
    if(kind)params.set('kind','eq.'+kind);
-   if(status)params.set('status','eq.'+status);
+   if(status)params.set('status',status==='active'?'not.in.(completed,cancelled)':'eq.'+status);
    if(search)params.set('or',`(reference.ilike.*${search}*,name.ilike.*${search}*,service.ilike.*${search}*)`);
    const rows=await request('portal_entries?'+params);
    return {entries:rows.slice(0,50),hasMore:rows.length>50};

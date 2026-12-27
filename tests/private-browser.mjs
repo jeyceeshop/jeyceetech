@@ -259,6 +259,51 @@ async function checkChristmas(){
  await page.context().close();
  console.log('OK · Gorro y nieve sin anuncio de Año Nuevo y saludo limitado al 25 en Panamá');
 }
+async function checkAdminWorkspace(){
+ const p=await pageAt(390);
+ await p.goto(origin+'/admin/demo');
+ await p.waitForSelector('#admin-list [data-reference]');
+ const rows=p.locator('#admin-list [data-reference]');
+ assert.equal(await rows.count(),3);
+ await p.click('[data-summary=tickets]');
+ assert.equal(await rows.count(),1);
+ assert.equal(await p.inputValue('#admin-kind'),'ticket');
+ await p.click('[data-summary=waiting]');
+ assert.equal(await p.inputValue('#admin-status'),'waiting_client');
+ await rows.first().click();
+ await p.waitForSelector('#admin-detail');
+ assert.equal(await p.isVisible('.admin-inbox'),false);
+ await p.click('[data-detail-view=thread]');
+ await p.waitForSelector('#admin-reply-form');
+ await p.click('[data-back]');
+ assert.equal(await rows.count(),1);
+ assert.equal(await p.inputValue('#admin-status'),'waiting_client');
+ await p.click('#admin-reset');
+ await p.fill('#admin-search input','JC-0001');
+ await p.press('#admin-search input','Enter');
+ assert.equal(await rows.count(),1);
+ await rows.first().click();
+ await p.click('[data-request-archive]');
+ await p.click('#admin-inbox-archived');
+ await rows.first().click();
+ await p.click('[data-request-archive]');
+ await p.click('[data-summary=active]');
+ assert.equal(await rows.count(),3);
+ await p.click('.desk-menu');
+ await p.click('#tab-agenda');
+ await p.waitForSelector('[data-agenda-add]');
+ assert.equal(await p.getAttribute('.desk-menu','aria-expanded'),'false');
+ await p.click('.desk-menu');
+ await p.keyboard.press('Escape');
+ assert.equal(await p.isVisible('#desk-sections'),false);
+ await p.setViewportSize({width:1366,height:850});
+ await p.click('#tab-requests');
+ await rows.first().click();
+ await p.waitForSelector('#admin-detail');
+ assert.ok(await p.isVisible('.admin-inbox'));
+ await p.context().close();
+ console.log('OK · menú móvil, filtros, ficha, historial, archivo y restauración');
+}
 async function checkPublicPages(){
  const page=await pageAt(390);
  const widths=[320,390,768,1024,1440];
@@ -290,6 +335,7 @@ try{
  if(output)await mkdir(output,{recursive:true});
  await checkImpulsa();
  await checkChristmas();
+ await checkAdminWorkspace();
  await checkPublicPages();
  const buyer=await pageAt(390),team=await pageAt(1440);
  await buyer.goto(origin+'/');
@@ -504,6 +550,7 @@ try{
  await staff.goto(origin+'/admin');
  await staff.fill('#admin-pin-login input[name=pin]','582964');
  await staff.click('#admin-pin-login [type=submit]');
+ await staff.click('.desk-menu');
  await staff.click('#tab-finance');
  assert.equal(await staff.locator('#tab-sales,#tab-staff,#tab-requests,#tab-content,[data-team-payment],[data-finance-add]').count(),0);
  await staff.waitForSelector('[data-finance-content] :text("Diseño gráfico sin tarea")');

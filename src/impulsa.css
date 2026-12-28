@@ -1,75 +1,160 @@
-#impulsa{max-width:1440px;margin:auto;--soft:#d3c2b7;--fine:1px solid #634333;overflow-wrap:anywhere}
-#impulsa [hidden]{display:none!important}
-#impulsa p{color:var(--soft);font-size:clamp(15px,1.12vw,18px);line-height:1.7;max-width:68ch}
-#impulsa strong,#impulsa em{color:var(--accent)}
-#impulsa em{font-family:Georgia,serif;font-weight:400}
-#impulsa h1,#impulsa h2,#impulsa h3{font-family:Manrope,sans-serif;font-weight:500;text-wrap:balance}
-#impulsa h1{font-size:clamp(48px,6vw,99px);line-height:1.04;letter-spacing:-.065em;margin:30px 0}
-#impulsa h2{font-size:clamp(36px,4.4vw,72px);letter-spacing:-.05em;line-height:1.09;margin:20px 0}
-#impulsa h3{font-size:clamp(24px,2vw,33px);letter-spacing:-.04em;line-height:1.15;margin:16px 0}
-.imp-top,.imp-story{display:grid;grid-template-columns:1.1fr 1fr;gap:5%;align-items:center}
-#impulsa .imp-top h2{font-size:clamp(22px,2vw,34px);letter-spacing:-.025em;line-height:1.25;color:#f6c7aa}
-#impulsa .eyebrow{letter-spacing:.14em;text-transform:uppercase;line-height:1.6}
-#impulsa>section{padding:clamp(50px,7vw,115px) 0;border-top:var(--fine)}
-.imp-top{padding-bottom:7vw}
-.imp-art{
- display:block;width:100%;height:auto;
- mask-image:linear-gradient(to right,transparent,#000 15% 86%,transparent),
-  linear-gradient(transparent,#000 5% 85%,transparent);
- mask-composite:intersect;
+/* The live deadline is separate from the application so it remains legible at any zoom. */
+.imp-clock,.imp-share,.imp-section{margin-inline:var(--gutter);border-top:var(--fine)}
+.imp-clock,.imp-share{display:flex;align-items:center;justify-content:space-between;gap:25px;padding-block:24px}
+.imp-date{display:flex;align-items:center;gap:20px}
+.imp-date img{filter:invert(1);opacity:.85}
+.imp-date div{display:grid;gap:5px}
+#impulsa .imp-date strong{font:600 clamp(17px,1.4vw,25px) Manrope,sans-serif;color:var(--text);letter-spacing:-.03em}
+.imp-date span{font-size:14px;color:var(--soft)}
+.imp-clock [role=timer]{display:flex;align-items:center;gap:clamp(18px,3vw,62px)}
+.imp-clock [role=timer] span{display:grid;position:relative;gap:4px;text-align:center}
+.imp-clock [role=timer] span+span:before{content:':';position:absolute;right:calc(100% + clamp(9px,1.5vw,31px));transform:translateX(50%);font-size:20px;top:.2em;color:var(--muted)}
+.imp-clock b{font:500 clamp(30px,2.7vw,49px)/1 Manrope,sans-serif;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--peach)}
+.imp-clock small,.imp-examples figcaption{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--soft)}
+.imp-section{padding-block:clamp(70px,7.5vw,130px)}
+.imp-pair,.imp-examples{display:grid;grid-template-columns:minmax(0,.91fr) minmax(0,1fr);gap:8%;align-items:center}
+#impulsa .imp-section .imp-kicker{margin-bottom:24px}
+#impulsa .imp-section h2+p,#impulsa .imp-section p+p{margin-top:18px}
+#impulsa .imp-section p strong{font-weight:500}
+#impulsa .imp-section a:not(.button):not(.imp-link){color:var(--soft);text-decoration:underline;text-underline-offset:4px}
+.imp-categories{margin:52px 0 35px;display:flex;gap:4%;border-bottom:var(--fine)}
+.imp-categories button{
+ background:none;border:0;padding:13px 0 19px;border-bottom:2px solid transparent;color:var(--soft);
+ font:500 clamp(16px,1.45vw,23px) Manrope,sans-serif;letter-spacing:-.035em;line-height:1.35
 }
-.imp-clock{width:100%;max-width:420px;text-align:center;margin:16px auto 0;font-size:15px;color:#fde0c9}
-.imp-clock div{display:flex;justify-content:center;gap:9%;margin:14px auto;font:500 clamp(26px,3vw,50px)/1.1 Manrope,sans-serif;color:var(--accent);font-variant-numeric:tabular-nums}
-.imp-clock div small{display:block;font:500 11px 'DM Sans',sans-serif;text-transform:uppercase;letter-spacing:.15em;margin-top:6px;color:var(--soft)}
-.imp-actions{display:flex;gap:20px;align-items:center;flex-wrap:wrap;font-weight:600;font-size:14px;margin-top:28px}
-#impulsa .imp-actions>a:not(.button),.imp-service a,.imp-service button,.imp-success button{color:var(--accent)}
-#impulsa .button{gap:18px;font-size:14px}
-.imp-service button,.imp-success button{background:none;border:0;padding:12px 0;font:600 14px 'DM Sans',sans-serif}
-.imp-grid,.imp-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:36px;padding:0}
-.imp-service{display:flex;align-items:start;flex-direction:column;background:linear-gradient(145deg,#2c201a,#1c1816);padding:clamp(21px,2.4vw,42px);border:1px solid #49372d;border-radius:6px}
-.imp-service>span{color:#f3b28a;font-size:13px}
-#impulsa .imp-service>p{margin:0 0 15px;font-size:15px}
-.imp-service details{width:100%;margin:auto 0 8px}
-#impulsa summary{font:500 clamp(16px,1.3vw,21px) Manrope,sans-serif;cursor:pointer;letter-spacing:-.025em;line-height:1.4}
-#impulsa .imp-service summary{font-size:15px}
-.imp-steps{grid-template-columns:repeat(4,1fr);list-style:none}
-.imp-steps li{border-top:var(--fine);padding:30px 10px 0 0;font:500 clamp(20px,1.65vw,29px) Manrope,sans-serif;letter-spacing:-.04em}
-.imp-steps svg{width:34px;fill:none;stroke:var(--accent);stroke-width:1.4;stroke-linejoin:round}
-.imp-steps small{display:block;font-size:13px;color:var(--accent);letter-spacing:.1em;margin:22px 0 9px}
-.imp-notice,.imp-form,.imp-success{background:#211a16;border:var(--fine);padding:clamp(20px,4vw,56px);margin:24px 0;border-radius:6px}
-#impulsa #postular{max-width:960px;margin:auto}
+.imp-categories span{font:italic 1em Georgia,serif;margin-right:8px}
+.imp-categories button[aria-pressed=true],.imp-categories button:hover{color:var(--peach);border-color:currentColor}
+.imp-examples{align-items:start}
+.imp-examples figure{margin:0}
+.imp-examples img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover}
+.imp-examples figcaption{display:flex;justify-content:space-between;gap:12px;line-height:1.5;margin-top:16px}
+.imp-examples figcaption span{text-align:right}
+#impulsa details{margin:0;padding:0;border:0;border-bottom:var(--fine)}
+#impulsa summary{
+ display:flex;align-items:center;justify-content:space-between;gap:16px;list-style:none;cursor:pointer;
+ font:500 clamp(16px,1.32vw,24px)/1.4 Manrope,sans-serif;letter-spacing:-.025em;min-height:54px;padding-block:20px
+}
+#impulsa summary::-webkit-details-marker{display:none}
+#impulsa summary:after{content:'+';color:var(--peach);font:300 26px/1 'DM Sans',sans-serif}
+#impulsa details[open]>summary:after{content:'−'}
+#impulsa details[open]>summary,#impulsa summary:hover{color:var(--peach)}
+#impulsa details p{padding:0;margin:0 0 20px;font-size:15px}
+#impulsa .imp-service summary{font-size:clamp(21px,2vw,35px);letter-spacing:-.045em}
+#impulsa .imp-list>.imp-service:first-child summary{padding-top:0}
+#impulsa .imp-service[open] summary{padding-bottom:10px}
+#impulsa .imp-service p{margin:0}
+#impulsa .imp-service .imp-scope{margin-bottom:20px;font-size:14px}
+.imp-service small{display:block;font-size:13px;color:var(--soft);margin:12px 0}
+#impulsa .imp-service .imp-actions{padding:0 0 20px;gap:15px 28px}
+#impulsa .imp-service a{font-size:14px;padding-block:12px}
+#impulsa .imp-more>summary{font:500 15px/1.4 'DM Sans',sans-serif;letter-spacing:0}
+#impulsa .imp-more .imp-service{padding-left:16px}
+#impulsa .imp-more .imp-service:last-child{border-bottom:0}
+.imp-faq,#postular{align-items:start}
+.imp-faq .button{margin-top:32px}
+#impulsa .faq-list details:first-child{border-top:var(--fine)}
+.imp-share{padding-block:36px 65px;font:500 clamp(21px,2vw,40px) Manrope,sans-serif;letter-spacing:-.04em}
+.imp-criteria{padding-top:clamp(45px,5vw,85px)}
+#impulsa .imp-criteria h3{margin-bottom:12px}
+.imp-criteria ol,.imp-steps{list-style:none;padding:0;margin:0}
+.imp-criteria ol{display:grid;grid-template-columns:repeat(3,1fr);gap:4%;margin-top:32px}
+.imp-criteria li{border-top:var(--fine);padding-top:22px}
+.imp-criteria strong{font:italic clamp(40px,4vw,75px)/1 Georgia,serif;letter-spacing:-.05em}
+.imp-criteria h4{margin:18px 0 8px;font:500 clamp(21px,1.7vw,32px) Manrope,sans-serif;letter-spacing:-.04em}
+#impulsa .imp-criteria li p{font-size:15px}
+#impulsa .imp-guide h3{font:600 17px 'DM Sans',sans-serif;letter-spacing:0;margin:32px 0 9px}
+.imp-steps li{display:flex;gap:14px;color:var(--soft);padding-block:8px;font-size:16px;line-height:1.5}
+.imp-steps span{font:italic 20px/1.25 Georgia,serif;color:var(--peach)}
+.imp-docs{margin-top:26px;border-top:var(--fine)}
+#impulsa .imp-docs summary{font-size:16px;padding-block:14px}
 .imp-docs p{white-space:pre-line}
-.imp-meter{display:flex;align-items:center;gap:25px;margin-bottom:24px;color:var(--accent);font-size:14px}
-.imp-meter progress{flex:1;height:7px;border:0;background:#523e33;accent-color:var(--accent);width:0}
+.imp-notice,.imp-form,.imp-success{background:var(--panel);padding:clamp(24px,3vw,54px);border-top:1px solid var(--peach)}
+.imp-notice p,.imp-success p{margin-top:16px!important}
+#impulsa>.imp-notice{margin:0;padding:16px var(--gutter);text-align:center;color:var(--peach)}
+#imp-form-area{min-width:0}
+.imp-meter{display:flex;align-items:center;gap:25px;margin-bottom:24px;color:var(--peach);font:600 11px 'DM Sans',sans-serif;letter-spacing:.13em;text-transform:uppercase}
+.imp-meter progress{flex:1;height:3px;border:0;background:#523e33;accent-color:var(--peach);width:0}
 .imp-meter progress::-webkit-progress-bar{background:#523e33}
-.imp-meter progress::-webkit-progress-value{background:var(--accent)}
-.imp-fields,.imp-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:30px}
+.imp-meter progress::-webkit-progress-value{background:var(--peach)}
+#impulsa .imp-choice:not(:empty){font-size:14px;margin-top:12px;color:var(--peach)}
+.imp-fields,.imp-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-block:26px}
 .imp-wide{grid-column:1/-1}
-.imp-form label,.imp-summary dt{font:500 14px/1.55 'DM Sans',sans-serif;color:var(--soft);letter-spacing:normal}
-.imp-form :is(select,textarea,input:not([type=checkbox])){display:block;width:100%;min-width:0;padding:14px 12px;border:1px solid #896c5a;border-radius:4px;background:#181411;color:var(--text);margin-top:8px;font-size:16px;color-scheme:dark}
-.imp-form input::placeholder{color:#ae9f96}
-.imp-form input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);flex-shrink:0;margin:0}
-.imp-form .imp-check{display:flex;align-items:center;gap:14px;margin:19px 0;cursor:pointer}
+#impulsa .imp-form label,.imp-summary dt{font:500 14px/1.55 'DM Sans',sans-serif;color:var(--soft);letter-spacing:normal;margin:0;min-width:0}
+#impulsa .imp-form :is(select,textarea,input:not([type=checkbox])){display:block;width:100%;min-width:0;padding:13px;border:1px solid #896c5a;border-radius:3px;background:var(--bg);color:var(--text);margin-top:8px;font-size:16px;color-scheme:dark}
+#impulsa .imp-form input::placeholder,#impulsa textarea::placeholder{color:var(--muted)}
+#impulsa .imp-form option{background:var(--bg);color:var(--text)}
+.imp-form input[type=checkbox]{width:20px;height:20px;accent-color:var(--peach);flex-shrink:0;margin:0}
+#impulsa .imp-form .imp-check{display:flex;align-items:center;gap:14px;margin:19px 0;cursor:pointer}
 .imp-summary dd{margin:4px 0;white-space:pre-wrap}
 .imp-summary{padding:24px 0;border-block:var(--fine)}
 #impulsa [role=alert]{color:#ffbd99}
-.imp-success strong{font:600 clamp(26px,4vw,50px) Manrope,sans-serif}
-#impulsa :focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.imp-success strong{font:600 clamp(26px,3vw,50px) Manrope,sans-serif;display:block;margin-top:10px}
+.imp-success h4{font-size:16px;margin:26px 0 8px}
+.imp-success button{background:none;border:0;color:var(--peach);padding:12px 0;font-size:15px}
 @media(prefers-reduced-motion:no-preference){
- .imp-art{animation:imp-show .8s ease-out}
- .imp-service{transition:transform .3s,border-color .3s}
- .imp-service:is(:hover,:focus-within){transform:translateY(-4px);border-color:var(--accent)}
- .imp-form [data-step]{animation:imp-show .25s ease-out}
- @keyframes imp-show{from{opacity:.4;transform:translateY(6px)}}
+ .imp-examples,.imp-form [data-step],.imp-success{animation:imp-show .32s var(--imp-ease)}
+ .imp-categories button,#impulsa summary{transition:color .2s,border-color .2s}
+ @keyframes imp-show{from{opacity:.55;transform:translateY(8px)}}
 }
-@media(max-width:980px){
- .imp-grid,.imp-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
- .imp-story{grid-template-columns:1fr;gap:14px}
- .imp-top{grid-template-columns:minmax(0,1fr);gap:0;padding-bottom:58px}
- .imp-top>div{display:contents}
- #impulsa .imp-top h1{margin:20px 0}
- #impulsa .imp-top h2{margin:0 0 16px}
- .imp-art{grid-row:4;max-width:min(40svh,450px);margin:auto}
- .imp-clock{margin-top:36px}
+@media(max-width:1080px){
+ .imp-pair,.imp-examples{gap:5%}
+ #postular{grid-template-columns:minmax(0,.68fr) minmax(0,1fr)}
+ .imp-fields{gap:18px 14px}
 }
-@media(max-width:610px){.imp-grid,.imp-fields,.imp-summary{grid-template-columns:minmax(0,1fr)}.imp-steps{gap:22px}.imp-steps li{font-size:17px}.imp-fields label{min-width:0}.imp-top .imp-actions{align-items:start;flex-direction:column}.imp-top .button{width:100%}#impulsa h1{font-size:11.6vw}.imp-notice{font-size:14px}}
+@media(max-width:900px){
+ #postular{grid-template-columns:minmax(0,1fr);gap:32px}
+ .imp-clock{gap:16px}
+ .imp-date img{display:none}
+ .imp-date span{font-size:13px}
+ .imp-share{display:grid;justify-items:start;gap:12px}
+}
+@media(max-width:700px){
+ .imp-clock{display:grid;grid-template-columns:1fr auto;gap:22px 8px}
+ .imp-clock [role=timer]{grid-row:2;grid-column:1/-1;justify-content:space-between;padding-inline:2%}
+ .imp-clock [role=timer] span+span:before{display:none}
+ .imp-date span{font-size:12px}
+ #impulsa .imp-clock .imp-link{gap:6px;font-size:13px}
+ .imp-section{padding-block:54px}
+ .imp-pair,.imp-examples{grid-template-columns:minmax(0,1fr);gap:24px}
+ #impulsa .imp-section .imp-kicker{margin-bottom:16px}
+ .imp-categories{display:grid;grid-template-columns:1fr 1fr .83fr;gap:10px;margin:22px 0}
+ .imp-categories span{display:none}
+ .imp-categories button{padding-block:12px;min-height:48px;font-size:clamp(14px,3.4vw,17px)}
+ .imp-examples img{aspect-ratio:2.25}
+ .imp-examples figcaption{font-size:9px;letter-spacing:.08em;margin-top:9px}
+ .imp-criteria ol{grid-template-columns:1fr;gap:20px}
+ .imp-criteria li{display:grid;grid-template-columns:auto 1fr;gap:5px 20px;align-items:center}
+ .imp-criteria li strong{grid-row:span 2;min-width:1.1em}
+ .imp-criteria h4{margin:0}
+ .imp-form,.imp-success,.imp-notice{margin-inline:calc(-1 * var(--gutter) / .88);padding:28px calc(var(--gutter) / .88)}
+ .imp-faq .button{margin-top:22px}
+ .imp-share{padding-bottom:48px}
+}
+@media(max-width:550px){
+ .imp-fields,.imp-summary{grid-template-columns:minmax(0,1fr);gap:16px}
+ .imp-form .imp-actions{justify-content:space-between}
+ #impulsa .imp-form [type=submit]{width:100%;margin-bottom:10px}
+}
+#imp-form-area{scroll-margin-top:-64px}
+#impulsa .imp-form small{display:block;font-weight:400;font-size:13px;line-height:1.45;color:#c2b1a5;margin-top:5px}
+#impulsa .imp-form .imp-note{font-size:13px;color:#c2b1a5;margin-top:20px}
+#impulsa .imp-form [role=alert]:not(:empty){margin-block:12px}
+#impulsa .imp-form [type=file]{font-size:14px}
+.imp-form input::file-selector-button{font:500 14px 'DM Sans',sans-serif;background:var(--panel);color:var(--peach);border:0;padding:12px;margin-right:10px;cursor:pointer}
+.imp-review-title,.imp-terms{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:22px;border-top:var(--fine);padding-top:12px}
+.imp-review-title h4{font-size:17px;margin:0}
+.imp-review-title button,.imp-remove{font:500 14px 'DM Sans',sans-serif;color:var(--peach);text-decoration:underline;text-underline-offset:4px;background:none;min-height:44px;border:0;padding:10px 0}
+.imp-remove{justify-self:start}
+.imp-review .imp-summary{border:0;padding:0;margin:12px 0 26px;gap:15px}
+.imp-summary dt{font-size:13px}
+.imp-summary dd{font-size:15px}
+#impulsa .imp-terms{justify-content:start;flex-wrap:wrap;font-size:14px}
+#impulsa .imp-terms a{padding-block:12px}
+#impulsa .button[disabled]{opacity:.64;cursor:default;transform:none}
+@media(min-width:360px) and (max-width:550px){
+ .imp-fields[data-step="0"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .imp-fields[data-step="0"] label:nth-child(-n+4){grid-column:1/-1}
+}
+@media(max-width:550px){
+ #impulsa .imp-form [data-step="0"]:not([hidden])~.imp-actions .button{width:100%}
+}

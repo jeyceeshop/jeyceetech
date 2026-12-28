@@ -1,39 +1,14 @@
 import {services} from './catalog.js';
-import {offerFor,priceLabel} from './pricing.js';
 import {esc,portalArrow as arrow,portalRequest,dateLabel} from './portal-ui.js';
 import {dollars,fields,steps,validateFields,utmKeys} from './impulsa-data.js';
 import {installAntiSpam} from './antispam.js';
+import {benefits,initBenefits} from './impulsa-benefits.js';
+import {campaignOffer} from './impulsa-hero.js';
 import './impulsa.css';
 
 const url='https://www.jeycee.shop/impulsa';
 const request=(action,body)=>portalRequest('/api/impulsa?action='+action,body?{method:'POST',body:JSON.stringify(body)}:{});
-const icons=[
- 'M4 19h16M5 16v-6l7-6 7 6v6M10 19v-6h4v6',
- 'M4 4h16v13H9l-5 4zM8 9h8M8 13h5',
- 'M3 7h18v14H3zM8 7V3h8v4M3 12h18M10 12v2h4v-2',
- 'M3 5h18v14H3zM3 6l9 7 9-7'
-];
-function heroArt(){
- return `<img class="imp-art" src="/impulsa-panama.webp" width="1254" height="1254" fetchpriority="high"
- srcset="/impulsa-panama-640.webp 640w, /impulsa-panama.webp 1254w"
- sizes="(max-width:500px) 90vw, (max-width:980px) 450px, (max-width:1600px) 41vw, 652px"
- alt="Busto de Alejandro Magno con la mirada en alto y la bandera de Panamá ondeando en primer plano">`;
-}
 const catalogIds=services.map(s=>s.slug);
-function card(s){
- return `<article class="imp-service"><span>${esc(priceLabel(offerFor(s.slug,'basico').price,s.cadence))} · Básico</span>
- <h3>${esc(s.name)}</h3><p>${esc(s.short)}</p><details><summary>Ver alcance</summary><p>${esc(s.definition||s.description)}</p><a href="/servicios/${s.slug}">Consultar planes ${arrow}</a></details>
- <button type="button" data-pick="${s.slug}">Elegir servicio ${arrow}</button></article>`;
-}
-function benefits(){
- const top=['desarrollo-web','identidad-de-marca','branding-estrategico','diseno-grafico','manual-de-marca','marketing-digital'];
- return `<section id="beneficios"><span class="eyebrow">Beneficios / Catálogo de Jey Cee</span>
- <h2>¿Qué necesita <em>tu negocio?</em></h2>
- <p>Elige una especialidad. Para un logotipo, consulta Identidad de marca. Los precios son referencias del catálogo. El servicio que te asignemos será gratuito.</p>
- <div class="imp-grid">${top.map(id=>card(services.find(s=>s.slug===id))).join('')}</div>
- <details class="imp-more"><summary>Explorar los demás servicios (${services.length-top.length})</summary>
- <div class="imp-grid">${services.filter(s=>!top.includes(s.slug)).map(card).join('')}</div></details></section>`;
-}
 const faq=[
  ['¿Tiene algún costo participar?','La postulación es gratuita y no hay obligación de compra.'],
  ['¿Quiénes pueden postularse?','Emprendimientos que operan o están empezando en Panamá y cumplen las bases de esta convocatoria.'],
@@ -49,77 +24,159 @@ function documents(c){
  return `<details id="bases"><summary>Bases de participación</summary><p>${esc(c.terms)}</p></details>
  <details id="aviso"><summary>Aviso de privacidad</summary><p>${esc(c.privacy)}</p></details>`;
 }
+
+function clockMarkup(){
+ return `<div class="imp-clock">
+  <div class="imp-date"><img src="/mark.svg" width="31" height="35" alt="">
+   <div><strong data-status></strong><span></span></div>
+  </div>
+  <div role="timer" hidden>${['Días','Horas','Min','Seg'].map(unit=>`<span><b></b><small>${unit}</small></span>`).join('')}</div>
+  <a href="#bases" class="imp-link">Ver bases ${arrow}</a>
+ </div>`;
+}
+
+function application(c){
+ return `<section class="imp-section imp-pair" id="postular">
+  <div class="imp-guide">
+   <div class="imp-kicker">${esc(c.title)}</div>
+   <h2>Cuéntanos<br><em>tu historia.</em></h2>
+   <p>¿Apenas empiezas? También puedes participar. Ten a mano tu correo, WhatsApp y el Instagram de tu negocio.</p>
+   <h3>Cómo participar</h3>
+   <ol class="imp-steps">${['Registra tus datos de contacto.','Cuéntanos cómo nació tu negocio.','Elige el servicio que necesitas.','Revisa, envía y espera los resultados.'].map((s,i)=>`<li><span>0${i+1}</span>${s}</li>`).join('')}</ol>
+   <div class="imp-docs">${documents(c)}</div>
+  </div>
+  <div id="imp-form-area"></div>
+ </section>`;
+}
+
+function initiative(budget){
+ return `<section class="imp-section imp-story">
+  <div class="imp-pair">
+   <div><div class="imp-kicker">Iniciativa benéfica</div><h2>Tu talento,<br><em>nuestro impulso.</em></h2></div>
+   <div><p>Sabemos lo que cuesta dar a conocer un negocio. Por eso, desde Jey Cee queremos regalar parte de nuestro trabajo a quienes están construyendo el suyo en Panamá.</p>
+   <p>Destinamos <strong>hasta ${budget} en total</strong> a servicios profesionales para varios emprendimientos. No entregamos dinero en efectivo ni exigimos compras.</p></div>
+  </div>
+  <div class="imp-criteria">
+   <h3>¿Cómo elegimos?</h3>
+   <p>Revisamos cada historia personalmente. La selección no es un sorteo.</p>
+   <ol>
+    <li><strong>01</strong><h4>Necesidad</h4><p>¿Qué obstáculo te impide avanzar hoy?</p></li>
+    <li><strong>02</strong><h4>Viabilidad</h4><p>¿Cómo usarías el servicio en tu negocio?</p></li>
+    <li><strong>03</strong><h4>Impacto</h4><p>¿Qué cambiaría para ti y tus clientes?</p></li>
+   </ol>
+  </div>
+ </section>`;
+}
+
+function questions(){
+ const share=encodeURIComponent('Conoce Jey Cee Impulsa Panamá, una iniciativa benéfica para emprendedores. '+url+'?utm_source=whatsapp');
+ return `<section class="imp-section imp-pair imp-faq">
+  <div><div class="imp-kicker">Antes de postular</div><h2>Preguntas<br><em>frecuentes.</em></h2>
+   <a class="button light" href="#postular">Postular gratis ${arrow}</a></div>
+  <div class="faq-list">${faq.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>
+ </section>
+ <div class="imp-share"><span>¿Conoces a alguien que emprende en Panamá?</span>
+ <a class="imp-link" href="https://wa.me/?text=${share}" target="_blank" rel="noopener noreferrer">Compartir por WhatsApp ${arrow}</a></div>`;
+}
+
 export function showCampaign(root,{campaign:c,now,winners=[],preview=false}){
  const budget=dollars(c.budget);
  const key={campaign:c.id,version:c.version};
- const offset=Date.parse(now||new Date().toISOString())-Date.now();
+ const offset=now?Date.parse(now)-Date.now():0;
  const clock=()=>Date.now()+offset;
  const starts=Date.parse(c.starts),ends=Date.parse(c.ends);
  const isOpen=()=>!preview&&c.phase==='active'&&clock()>=starts&&clock()<ends;
- root.innerHTML=`${preview?'<div class="imp-notice">Vista previa privada · No se admiten envíos</div>':''}
- <div class="imp-top"><div><span class="eyebrow">Iniciativa para emprendedores / Panamá</span>
- <h1>Jey Cee<br>Impulsa <em>Panamá</em></h1>
- <h2>${budget} en servicios digitales para impulsar el talento panameño.</h2>
- <p>Queremos transformar emprendimientos panameños a través del diseño, la tecnología y la estrategia digital. Postula tu negocio y participa por la oportunidad de recibir nuestros servicios profesionales completamente gratis.</p>
- <div class="imp-actions"><a class="button light" href="#postular">Postular mi emprendimiento ${arrow}</a><a href="#beneficios">Conocer los beneficios ↓</a></div></div>
- <div>${heroArt()}<div class="imp-clock"></div></div></div>
- <section class="imp-story"><div><span class="eyebrow">El compromiso de Jey Cee</span><h2>Tu talento,<br><em>nuestro impulso.</em></h2></div>
- <div><p>Detrás de cada negocio hay un oficio, una idea y personas que apuestan por ella. Como agencia panameña queremos que más emprendedores puedan presentar su trabajo, llegar a nuevos clientes y crecer con una identidad propia.</p>
- <p><strong>Hasta ${budget} en total</strong> en servicios profesionales, distribuidos entre varios emprendimientos según sus necesidades. No se entrega dinero en efectivo.</p></div></section>
- ${benefits()}
- <section><span class="eyebrow">Participación gratuita · Sin obligación de compra</span><h2>Cómo <em>participar.</em></h2>
- <ol class="imp-steps">${['Registra tu emprendimiento.','Cuéntanos tu historia.','Selecciona el servicio que necesitas.','Espera los resultados de la convocatoria.'].map((s,i)=>`<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[i]}"/></svg><small>0${i+1}</small>${s}</li>`).join('')}</ol></section>
- ${winners.length?`<section><h2>Emprendimientos <em>seleccionados.</em></h2><p>Publicados con autorización de cada negocio.</p>${winners.map(w=>`<p><strong>${esc(w.business)}</strong> · ${w.services.map(esc).join(', ')}</p>`).join('')}</section>`:''}
- <section id="postular"><span class="eyebrow">${esc(c.title)}</span><h2>Cuéntanos <em>tu historia.</em></h2>
- <div class="imp-docs">${documents(c)}</div><div id="imp-form-area"></div></section>
- <section><h2>Preguntas <em>frecuentes.</em></h2><div class="faq-list">${faq.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>`;
- const area=root.querySelector('#imp-form-area'),timer=root.querySelector('.imp-clock');
- let opened=false,visited=false;
- function update(){
-  const open=isOpen(),soon=c.phase==='active'&&clock()<starts;
-  const message=preview?'Vista previa':c.phase==='paused'?'Convocatoria pausada':soon?'Apertura de postulaciones':open?'Cierre de postulaciones':'Postulaciones cerradas';
-  if(open||soon){
-   if(open&&!opened)root.querySelector('a[href="#postular"]').innerHTML='Postular mi emprendimiento '+arrow;
-   const seconds=Math.max(0,Math.ceil(((soon?starts:ends)-clock())/1000));
-   const values=[Math.floor(seconds/86400),Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,seconds%60];
-   timer.innerHTML=`<b>${message}</b><div role="timer">${values.map((n,i)=>`<span>${String(n).padStart(2,'0')}<small>${['Días','Horas','Min','Seg'][i]}</small></span>`).join('')}</div><small>${dateLabel(soon?c.starts:c.ends)} · Panamá</small>`;
-  }else timer.textContent=message;
-  if(open&&!visited){visited=true;request('visit',key).catch(()=>{});}
-  if(!opened&&(open||preview)){
-   opened=true;
-   mountForm(area,key,isOpen,preview);
-  }else if(!open&&!preview&&!area.querySelector('.imp-success,[aria-busy=true]')){
-   if(!area.querySelector('.imp-notice'))area.innerHTML='<p class="imp-notice"></p>';
-   area.firstChild.textContent=message+(soon?' · '+dateLabel(c.starts)+' (Panamá)':'');
-   opened=false;
-  }
+ if(preview)root.insertAdjacentHTML('afterbegin','<div class="imp-notice">Vista previa privada · No se admiten envíos</div>');
+ root.querySelector('.imp-offer').innerHTML=campaignOffer(budget);
+ root.insertAdjacentHTML('beforeend',`${clockMarkup()}
+ ${winners.length?`<section class="imp-section"><h2>Emprendimientos <em>seleccionados.</em></h2><p>Publicados con autorización de cada negocio.</p>${winners.map(w=>`<p><strong>${esc(w.business)}</strong> · ${w.services.map(esc).join(', ')}</p>`).join('')}</section>`:''}
+ ${benefits()}${application(c)}${initiative(budget)}${questions()}`);
+ initBenefits(root);
+ const area=root.querySelector('#imp-form-area'),timer=root.querySelector('[role=timer]');
+ const digits=timer.querySelectorAll('b'),status=root.querySelector('[data-status]');
+ const action=root.querySelector('.imp-top .button');
+ const states={
+  open:'Postulaciones abiertas',soon:'Próxima apertura',preview:'Vista previa',
+  paused:'Convocatoria pausada',closed:'Postulaciones cerradas'
+ };
+ let state,interval;
+ function setState(next){
+  state=next;
+  const open=state==='open',soon=state==='soon',canExplore=open||preview;
+  status.textContent=states[state];
+  timer.hidden=!open&&!soon;
+  const time=soon?c.starts:c.ends;
+  status.nextElementSibling.textContent=timer.hidden?'Jey Cee Impulsa Panamá':(soon?'Abre el ':'Cierra el ')+dateLabel(time)+' · Panamá';
+  if(!timer.hidden)timer.setAttribute('aria-label',soon?'Tiempo hasta la apertura':'Tiempo hasta el cierre');
   const finished=!!area.querySelector('.imp-success');
-  root.querySelectorAll('[data-pick]').forEach(b=>b.hidden=finished||(!open&&!preview));
-  const action=root.querySelector('a[href="#postular"]');
-  action.hidden=finished;
-  if(!open&&!preview)action.textContent='Consultar convocatoria';
+  root.querySelectorAll('[data-pick],a[href="#postular"]').forEach(el=>el.hidden=finished||!canExplore);
+  root.querySelector('.imp-share').hidden=!open;
+  action.innerHTML=(preview?'Explorar formulario':'Postular gratis')+' '+arrow;
+  if(open)request('visit',key).catch(()=>{});
+  if(finished)return;
+  if(canExplore)mountForm(area,key,isOpen,preview);
+  else if(!area.querySelector('[aria-busy=true]')){
+   const note=soon?'Podrás enviar tu historia a partir del '+dateLabel(c.starts)+' (hora de Panamá).':
+    state==='paused'?'Por ahora no recibimos postulaciones. Puedes revisar las bases mientras esperamos la reapertura.':
+    'Esta edición ya no recibe solicitudes. Si postulaste, conserva tu código de participación.';
+   area.innerHTML=`<div class="imp-notice"><h3>${states[state]}</h3><p>${note}</p></div>`;
+  }
+ }
+ function update(){
+  const next=preview?'preview':c.phase==='paused'?'paused':isOpen()?'open':c.phase==='active'&&clock()<starts?'soon':'closed';
+  if(next!==state)setState(next);
+  if(timer.hidden){clearInterval(interval);return;}
+  const seconds=Math.max(0,Math.ceil(((state==='soon'?starts:ends)-clock())/1000));
+  const values=[Math.floor(seconds/86400),Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,seconds%60];
+  digits.forEach((el,i)=>{
+   const value=String(values[i]).padStart(2,'0');
+   if(el.textContent!==value)el.textContent=value;
+  });
  }
  update();
- if(c.phase==='active'&&!preview){
-  const ticker=setInterval(()=>{update();if(clock()>=ends)clearInterval(ticker);},1000);
+ if(!timer.hidden){
+  interval=setInterval(()=>{if(!document.hidden)update();},1000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)update();});
+ }
+ function goTo(id){
+  const section=root.querySelector(id);
+  if(!section)return;
+  if(section.tagName==='DETAILS')section.open=true;
+  const target=id==='#postular'?area.querySelector('h3'):section.querySelector('summary,h2');
+  if(target){if(target.tagName!=='SUMMARY')target.tabIndex=-1;target.focus({preventScroll:true});}
+  (id==='#postular'?area:section).scrollIntoView({block:'start'});
  }
  root.addEventListener('click',event=>{
-  const id=event.target.closest('[data-pick]')?.dataset.pick;
-  if(!id)return;
-  const select=area.querySelector('[name=service]');
-  if(select){select.value=id;select.dispatchEvent(new Event('change'));}
-  root.querySelector('#postular').scrollIntoView();
+  const pick=event.target.closest('[data-pick]');
+  if(pick){
+   const select=area.querySelector('[name=service]');
+   if(select){select.value=pick.dataset.pick;select.dispatchEvent(new Event('change'));}
+   goTo('#postular');
+  }
+  const link=event.target.closest('a[href^="#"]');
+  if(link&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){
+   event.preventDefault();
+   goTo(link.hash);
+  }
  });
+ if(['#beneficios','#postular','#bases','#aviso'].includes(location.hash))goTo(location.hash);
 }
-
+const writingTips={
+ story:'¿Qué vendes, a quién y por qué decidiste empezar?',
+ challenge:'Piensa en algo que te cueste hacer hoy, como recibir pedidos o mostrar tu trabajo.',
+ reason:'Cuéntanos qué has intentado y por qué este apoyo sería importante ahora.',
+ impact:'¿Qué lograrías hacer por tus clientes con el servicio elegido?'
+};
+const autocomplete={name:'name',email:'email',phone:'tel',business:'organization',district:'address-level2',town:'address-level3',site:'url'};
 function field([key,label,type,max,optional]){
  const required=optional?'':'required';
  const opts=type==='catalog'?services.map(s=>[s.slug,s.name]):Array.isArray(type)?type.map(s=>[s,s]):null;
  const placeholder={phone:'+507 6000 0000',instagram:'@tuemprendimiento',facebook:'https://',site:'https://'}[key]||'';
  const control=opts?`<select name="${key}" required><option value="">Selecciona una opción</option>${opts.map(([value,name])=>`<option value="${esc(value)}">${esc(name)}</option>`).join('')}</select>`:
-  type==='textarea'?`<textarea name="${key}" rows="4" minlength="10" maxlength="${max}" required></textarea>`:
-  `<input type="${type}" name="${key}" placeholder="${placeholder}" maxlength="${max}" ${required}>`;
- return `<label class="${type==='textarea'||type==='catalog'?'imp-wide':''}">${label}${optional?' (opcional)':''}${control}</label>`;
+  type==='textarea'?`<textarea name="${key}" rows="3" minlength="10" maxlength="${max}" required aria-describedby="hint-${key}"></textarea>`:
+  `<input type="${type}" name="${key}" placeholder="${placeholder}" maxlength="${max}" autocomplete="${autocomplete[key]||'off'}" ${required}>`;
+ const hint=type==='textarea'?`<small id="hint-${key}">${writingTips[key]} Mínimo 10 caracteres.</small>`:'';
+ return `<label class="${type==='textarea'||type==='catalog'?'imp-wide':''}">${label}${optional?' (opcional)':''}${hint}${control}</label>`;
 }
 function success(area,{code,mail}){
  const share=encodeURIComponent(url),title='Jey Cee Impulsa Panamá';
@@ -156,23 +213,43 @@ function mountForm(area,key,isOpen,preview){
  const utm=Object.fromEntries(utmKeys.map(k=>[k,(params.get(k)||'').slice(0,100)]));
  area.innerHTML=`<form class="imp-form" data-portal-form novalidate>
  <div class="imp-meter"><span></span><progress value="1" max="4" aria-label="Progreso de postulación"></progress></div>
- <h3 tabindex="-1"></h3><p class="imp-choice"></p>
+ <h3 tabindex="-1"></h3><p class="imp-choice" role="status"></p>
  ${fields.map((group,i)=>`<div data-step="${i}" class="imp-fields">${group.map(field).join('')}
- ${i===2?'<label class="imp-wide">Fotografías o logotipo (opcional) · Hasta 3 JPG, PNG o WebP de 8 MB cada uno<input type="file" name="photos" multiple accept="image/jpeg,image/png,image/webp"></label>':''}</div>`).join('')}
- <div data-step="3"><dl class="imp-summary"></dl>
+ ${i===2?'<label class="imp-wide">Fotografías o logotipo (opcional)<small>Hasta 3 archivos JPG, PNG o WebP de 8 MB cada uno. Evita incluir información personal.</small><input type="file" name="photos" multiple accept="image/jpeg,image/png,image/webp"></label><button type="button" class="imp-remove" hidden>Quitar archivos</button>':''}</div>`).join('')}
+ <div data-step="3"><div class="imp-review"></div>
+ <div class="imp-terms"><a href="#bases">Leer bases</a><a href="#aviso">Leer aviso de privacidad</a></div>
  ${[['terms','Acepto las bases de participación.'],['privacy','Acepto el aviso de privacidad.'],['promoEmail','Deseo recibir promociones por correo electrónico (opcional).'],['promoPhone','Deseo recibir promociones por WhatsApp (opcional).']].map(([name,label],i)=>`<label class="imp-check"><input type="checkbox" name="${name}" ${i<2?'required':''}>${label}</label>`).join('')}
  <button type="submit" class="button light" ${preview?'disabled':''}>Enviar mi postulación ${arrow}</button></div>
- <p role="alert"></p><div class="imp-actions"><button type="button" class="button outline">Volver</button><button type="button" class="button light">Continuar ${arrow}</button></div>
+ <p role="alert"></p><div class="imp-actions"><button type="button" class="imp-link">Volver</button><button type="button" class="button light">Continuar ${arrow}</button></div>
+ <p class="imp-note">${preview?'Esta vista previa no permite enviar datos.':'Participación gratuita · Sin obligación de compra'}</p>
  </form>`;
  const form=area.querySelector('form'),controls=form.elements;
  const heading=form.querySelector('h3'),error=form.querySelector('[role=alert]');
  const [back,next]=form.querySelectorAll('.imp-actions button'),send=form.querySelector('[type=submit]');
  let step=0,guard,sending=false;
+ const remove=form.querySelector('.imp-remove');
+ controls.photos.onchange=()=>{remove.hidden=!controls.photos.files.length;};
+ remove.onclick=()=>{controls.photos.value='';remove.hidden=true;controls.photos.focus();};
  function selected(){
-  form.querySelector('.imp-choice').textContent=controls.service.value?'Servicio elegido · '+controls.service.selectedOptions[0].textContent:'';
+  form.querySelector('.imp-choice').textContent=controls.service.value&&step!==2?'Servicio elegido · '+controls.service.selectedOptions[0].textContent:'';
+  if(step===3)review();
  }
  controls.service.onchange=selected;
  const read=()=>Object.fromEntries(new FormData(form));
+ function review(){
+  const data=read(),photos=[...controls.photos.files].map(f=>f.name);
+  const row=(label,value)=>`<div><dt>${label}</dt><dd>${esc(value||'—')}</dd></div>`;
+  form.querySelector('.imp-review').innerHTML=fields.map((group,i)=>`
+   <div class="imp-review-title"><h4>${steps[i]}</h4><button type="button" data-edit="${i}" aria-label="Editar ${steps[i]}">Editar</button></div>
+   <dl class="imp-summary">${group.map(([k,label])=>row(label,k==='service'?controls.service.selectedOptions[0].textContent:data[k])).join('')}
+   ${i===2?row('Imágenes',photos.join(', ')||'Ninguna'):''}</dl>`).join('');
+ }
+ form.querySelector('.imp-review').onclick=event=>{
+  const edit=event.target.closest('[data-edit]');
+  if(!edit||sending)return;
+  step=Number(edit.dataset.edit);
+  paint();
+ };
  function paint(focus=true){
   error.textContent='';
   heading.textContent=steps[step];
@@ -180,15 +257,17 @@ function mountForm(area,key,isOpen,preview){
   form.querySelector('progress').value=step+1;
   form.querySelectorAll('[data-step]').forEach((panel,i)=>panel.hidden=i!==step);
   back.hidden=!step;next.hidden=step===3;
+  selected();
   if(step===3){
-   const data=read(),photos=[...controls.photos.files].map(f=>f.name);
-   form.querySelector('dl').innerHTML=fields.flat().map(([k,label])=>`<div><dt>${label}</dt><dd>${esc(k==='service'?controls.service.selectedOptions[0].textContent:data[k]||'—')}</dd></div>`).join('')+'<div><dt>Imágenes</dt><dd>'+esc(photos.join(', ')||'Ninguna')+'</dd></div>';
    if(!preview&&!guard){
     guard=installAntiSpam(form,{requireServer:true,refresh:()=>request('challenge')});
     guard.renew();
    }
   }
-  if(focus)heading.focus();
+  if(focus){
+   heading.focus({preventScroll:true});
+   area.scrollIntoView({block:'start'});
+  }
  }
  back.onclick=()=>{step--;paint();};
  next.onclick=()=>{

@@ -23,7 +23,7 @@ export async function renderClientPage(path){
  const main=document.querySelector('main');
  if(path==='/'){
   main.innerHTML=renderHome();
- }else{
+ }else if(path!=='/impulsa'||!main.querySelector('#impulsa')){
   main.className='inner-page section';
   main.innerHTML=breadcrumbHtml(path)+renderPage(path).html;
  }

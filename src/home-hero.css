@@ -1,14 +1,14 @@
-body:where(:has(.home-hero)){--gutter:clamp(22px,5.6vw,104px);--editorial:Georgia,serif}
-body:where(:has(.home-hero))>header{background:var(--bg);padding-inline:var(--gutter);height:82px;border-bottom:1px solid var(--line)}
-body:where(:has(.home-hero))>header .brand{gap:12px;letter-spacing:.16em;font-size:18px}
-body:where(:has(.home-hero))>header .brand img{width:36px;height:44px}
-body:where(:has(.home-hero))>header .nav-contact{border-radius:0;min-height:44px}
-body:where(:has(.home-hero))>header nav{font-size:14px;gap:clamp(18px,2.5vw,56px)}
-body:where(:has(.home-hero))>header nav>a,body:where(:has(.home-hero))>header nav :is(#client-toggle,#services-toggle){font-size:inherit;font-weight:500;letter-spacing:-.01em}
-body:where(:has(.home-hero))>header nav a[aria-current=page]{color:var(--peach);text-decoration:underline;text-underline-offset:6px}
-body:where(:has(.home-hero))>header .menu-toggle{border:0;font-size:23px;width:44px;height:44px;border-radius:0}
-body:where(:has(.home-hero))>header :is(#client-dropdown,#services-dropdown){background:#211a16;border-radius:0;}
-body:where(:has(.home-hero))>header .mega-group .mega-links a{border-radius:0}
+body:where(:has(.home-hero,#impulsa)){--gutter:clamp(22px,5.6vw,104px);--editorial:Georgia,serif}
+body:where(:has(.home-hero,#impulsa))>header{background:var(--bg);padding-inline:var(--gutter);height:82px;border-bottom:1px solid var(--line)}
+body:where(:has(.home-hero,#impulsa))>header .brand{gap:12px;letter-spacing:.16em;font-size:18px}
+body:where(:has(.home-hero,#impulsa))>header .brand img{width:36px;height:44px}
+body:where(:has(.home-hero,#impulsa))>header .nav-contact{border-radius:0;min-height:44px}
+body:where(:has(.home-hero,#impulsa))>header nav{font-size:14px;gap:clamp(18px,2.5vw,56px)}
+body:where(:has(.home-hero,#impulsa))>header nav>a,body:where(:has(.home-hero,#impulsa))>header nav :is(#client-toggle,#services-toggle){font-size:inherit;font-weight:500;letter-spacing:-.01em}
+body:where(:has(.home-hero,#impulsa))>header nav a[aria-current=page]{color:var(--peach);text-decoration:underline;text-underline-offset:6px}
+body:where(:has(.home-hero,#impulsa))>header .menu-toggle{border:0;font-size:23px;width:44px;height:44px;border-radius:0}
+body:where(:has(.home-hero,#impulsa))>header :is(#client-dropdown,#services-dropdown){background:#211a16;border-radius:0;}
+body:where(:has(.home-hero,#impulsa))>header .mega-group .mega-links a{border-radius:0}
 body .home-hero{padding:0;position:relative;overflow:clip;isolation:isolate;display:grid;align-items:stretch;min-height:clamp(700px,calc(100svh - 82px),1060px);background:var(--bg);border-bottom:1px solid var(--line)}
 .hero-composition{display:grid;align-content:center;padding:56px var(--gutter) 132px}
 .hero-composition .home-visual{margin:0;position:absolute;inset:0 0 0 auto;width:64%;height:100%;border:none;border-radius:0;pointer-events:none;overflow:clip;mask-image:linear-gradient(to right,transparent,#0003 14%,black 46%);background:none}
@@ -39,8 +39,8 @@ body .home-hero{padding:0;position:relative;overflow:clip;isolation:isolate;disp
  .folio-copy p{max-width:37ch}
 }
 @media(max-width:1024px){
- body:where(:has(.home-hero))>header nav{gap:16px;background:var(--bg)}
- body:where(:has(.home-hero))>header .nav-contact{margin-left:auto}
+ body:where(:has(.home-hero,#impulsa))>header nav{gap:16px;background:var(--bg)}
+ body:where(:has(.home-hero,#impulsa))>header .nav-contact{margin-left:auto}
  .hero-composition .home-visual img{object-position:56% center}
  .hero-composition .home-visual{mask-image:linear-gradient(to right,transparent,#0006 28%,black 63%)}
  .folio-actions{gap:14px 22px}
@@ -52,11 +52,11 @@ body .home-hero{padding:0;position:relative;overflow:clip;isolation:isolate;disp
  .folio-copy p{max-width:31ch;}
 }
 @media(max-width:700px){
- body:where(:has(.home-hero))>header{height:68px;gap:14px;padding-right:4vw}
- body:where(:has(.home-hero))>header .brand{font-size:15px;gap:8px}
- body:where(:has(.home-hero))>header .brand img{width:28px;height:36px}
- body:where(:has(.home-hero))>header .nav-contact{font-size:12px;gap:8px;min-height:36px}
- body:where(:has(.home-hero))>header nav{font-size:16px}
+ body:where(:has(.home-hero,#impulsa))>header{height:68px;gap:14px;padding-right:4vw}
+ body:where(:has(.home-hero,#impulsa))>header .brand{font-size:15px;gap:8px}
+ body:where(:has(.home-hero,#impulsa))>header .brand img{width:28px;height:36px}
+ body:where(:has(.home-hero,#impulsa))>header .nav-contact{font-size:12px;gap:8px;min-height:36px}
+ body:where(:has(.home-hero,#impulsa))>header nav{font-size:16px}
  body .home-hero{min-height:0;display:block}
  .hero-composition{align-content:end;min-height:max(550px,calc(100svh - 140px));padding:clamp(198px,34svh,350px) var(--gutter) 12px}
  .hero-composition .home-visual{width:100%;height:clamp(410px,67svh,680px);mask-image:linear-gradient(to bottom,black 20%,#000b 52%,transparent 93%)}
@@ -76,7 +76,7 @@ body .home-hero{padding:0;position:relative;overflow:clip;isolation:isolate;disp
  .home-hero .contour{top:-18%;opacity:.3}
 }
 @media(max-width:368px){
- body:where(:has(.home-hero))>header{gap:6px}
+ body:where(:has(.home-hero,#impulsa))>header{gap:6px}
  .folio-actions{gap:12px}
  .folio-actions a{font-size:12px}
  .hero-score a{font-size:12px;gap:7px}

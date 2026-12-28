@@ -122,6 +122,8 @@ async function checkImpulsa(){
  await admin.waitForSelector('#ia-feedback:text("Convocatoria guardada")');
  await p.goto(origin+'/impulsa');
  await p.waitForSelector('#impulsa p:text("No hay una convocatoria")');
+ assert.equal(await p.locator('#impulsa .imp-form,#impulsa [data-pick]').count(),0);
+ assert.equal(await p.locator('#impulsa .imp-art').count(),1);
  const draft=await admin.context().newPage();
  await draft.goto(new URL(await admin.getAttribute('#admin-impulsa-panel a[target=_blank]','href'),origin).href);
  await draft.waitForSelector('.imp-form');
@@ -153,6 +155,11 @@ async function checkImpulsa(){
  await p.waitForSelector('.imp-form');
  await p.locator('.imp-art').evaluate(img=>img.decode());
  assert.ok(await p.locator('.imp-art').evaluate(img=>img.getBoundingClientRect().bottom<=innerHeight));
+ const hero=p.locator('.imp-top');
+ assert.match(await hero.innerText(),/benéfica/i);
+ assert.match(await hero.innerText(),/regalo de Jey Cee/);
+ assert.match(await hero.innerText(),/\$2,000/);
+ assert.ok(await hero.getByRole('link',{name:'Postular gratis'}).evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight));
  await snapshot(p,'impulsa');
  for(const width of [320,390,768,1024,1440]){
   await p.setViewportSize({width,height:844});
@@ -160,8 +167,15 @@ async function checkImpulsa(){
  }
  await p.setViewportSize({width:390,height:844});
  assert.equal(await p.locator('.imp-service').count(),21);
+ await hero.locator('a[href="#beneficios"]').tap();
+ for(const [family,service] of [['design','identidad-de-marca'],['marketing','marketing-digital'],['web','desarrollo-web']]){
+  await p.locator('.imp-categories [aria-controls="imp-'+family+'"]').tap();
+  assert.ok(await p.locator('[data-pick="'+service+'"]').isVisible());
+  assert.equal(await p.locator('.imp-examples:visible').count(),1);
+ }
  await p.click('[data-pick="desarrollo-web"]');
  const form=p.locator('.imp-form');
+ assert.match(await form.locator('.imp-choice').innerText(),/Desarrollo web/);
  const fill=async values=>{for(const [name,value] of Object.entries(values))await form.locator('[name='+name+']').fill(value);};
  const choose=async values=>{for(const [name,value] of Object.entries(values))await form.locator('[name='+name+']').selectOption(value);};
  const next=()=>form.locator('button:text("Continuar")').click();
@@ -175,6 +189,12 @@ async function checkImpulsa(){
  await fill({challenge:'Reto de prueba',reason:'Motivo de prueba',impact:'Impacto de prueba'});
  await form.locator('[name=photos]').setInputFiles('public/social-preview.jpg');
  await next();
+ await form.locator('[data-edit="2"]').tap();
+ assert.equal(await form.locator('[name=challenge]').inputValue(),'Reto de prueba');
+ assert.equal(await form.locator('[name=photos]').evaluate(input=>input.files.length),1);
+ await next();
+ await p.locator('[data-pick="desarrollo-web"]').click();
+ assert.match(await form.locator('.imp-review').innerText(),/Desarrollo web/);
  await form.locator('[name=terms]').check();
  await form.locator('[name=privacy]').check();
  assert.equal(await form.locator('[name=promoEmail]').isChecked(),false);

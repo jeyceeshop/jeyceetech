@@ -1,4 +1,4 @@
-import {portalRequest} from './portal-ui.js';
+import {portalRequest,portalArrow} from './portal-ui.js';
 import {dollars,initialCampaign,utmKeys} from './impulsa-data.js';
 import './impulsa-entry.css';
 
@@ -15,7 +15,10 @@ export async function initImpulsa(path){
   }else data=await portalRequest('/api/impulsa'+(root?'':'?action=summary'));
   const c=data.campaign;
   if(!c){
-   if(root)root.querySelector('p').textContent='No hay una convocatoria publicada en este momento.';
+   if(root){
+    root.querySelector('p').textContent='Esta iniciativa es nuestro regalo para quienes emprenden en Panamá. No hay una convocatoria publicada en este momento. Cuando abra, podrás postular gratis desde aquí.';
+    root.querySelector('.imp-intro').insertAdjacentHTML('beforeend','<a class="imp-link" href="/servicios">Conocer los servicios de Jey Cee '+portalArrow+'</a>');
+   }
    return;
   }
   const banner=document.querySelector('.imp-banner');
@@ -32,6 +35,16 @@ export async function initImpulsa(path){
    showCampaign(root,data);
   }
  }catch{
-  if(root)root.innerHTML='<h1>Jey Cee Impulsa Panamá</h1><p role="alert">'+(preview?'Abre la vista previa desde tu cuenta del jefe.':'No se pudo consultar la convocatoria. Inténtalo más tarde.')+'</p>';
+  if(!root)return;
+  const feedback=root.querySelector('.imp-intro p');
+  feedback.setAttribute('role','alert');
+  feedback.textContent=preview?'Abre la vista previa desde tu cuenta del jefe.':'No pudimos consultar la convocatoria. Comprueba tu conexión y vuelve a intentarlo.';
+  if(!preview){
+   const retry=document.createElement('button');
+   retry.className='imp-link';
+   retry.textContent='Volver a intentar';
+   retry.onclick=()=>location.reload();
+   feedback.after(retry);
+  }
  }
 }

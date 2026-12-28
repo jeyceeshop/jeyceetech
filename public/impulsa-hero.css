@@ -1,0 +1,104 @@
+/* /impulsa keeps the main site navigation and its type and color tokens. */
+main.inner-page:has(#impulsa){padding:0}
+#impulsa{
+ --gutter:5.6%;--soft:#d3c2b7;--fine:1px solid var(--line);--panel:#211a16;
+ --imp-ease:cubic-bezier(.22,.7,.13,1);color:var(--text);overflow-wrap:anywhere
+}
+#impulsa [hidden]{display:none!important}
+#impulsa p{font:400 clamp(15px,1.15vw,19px)/1.6 'DM Sans',sans-serif;color:var(--soft);max-width:59ch;margin:0}
+#impulsa strong,#impulsa em{color:var(--peach)}
+#impulsa em{font:italic 400 1.05em/.95 Georgia,serif;letter-spacing:-.055em}
+#impulsa :is(h1,h2,h3){font-family:Manrope,sans-serif;font-weight:500;margin:0;text-wrap:balance}
+#impulsa h2{font-size:clamp(40px,4.5vw,76px);line-height:1.04;letter-spacing:-.06em}
+#impulsa h3{font-size:clamp(26px,2.3vw,41px);letter-spacing:-.045em;line-height:1.15}
+#impulsa :is(a,button,summary){touch-action:manipulation}
+#impulsa :focus-visible{outline:2px solid var(--peach);outline-offset:4px}
+#impulsa .imp-actions{display:flex;gap:12px clamp(20px,2.4vw,42px);align-items:center;flex-wrap:wrap}
+#impulsa .button,#impulsa .imp-link{display:inline-flex;align-items:center;gap:18px;font:600 15px/1.3 'DM Sans',sans-serif;border-radius:0;cursor:pointer}
+#impulsa .button{padding:17px 25px;min-height:54px;gap:28px;justify-content:center}
+#impulsa .button.light{background:var(--peach);color:var(--bg);border:0}
+#impulsa .button.light:hover{background:var(--text)}
+#impulsa .imp-link{padding:12px 0;color:var(--peach);background:none;border:0;border-bottom:1px solid #f6bd9c70;min-height:44px}
+#impulsa .imp-link:hover{color:var(--text);border-color:var(--text)}
+#impulsa .arrow{width:1.15em;height:1.15em;flex:none}
+#impulsa .imp-link:is([href="#beneficios"],[href="#postular"],[href="#bases"]) .arrow{transform:rotate(135deg)}
+.imp-top{position:relative;isolation:isolate;display:grid;align-items:center;min-height:clamp(608px,46vw,850px);overflow:clip}
+.imp-scene{position:absolute;inset:0 0 0 auto;width:55%;z-index:-1;pointer-events:none}
+.imp-art{
+ width:100%;height:100%;display:block;object-fit:cover;object-position:50% 31%;
+ mask-image:linear-gradient(90deg,transparent,#0009 22%,#000 47%),linear-gradient(to top,transparent,#000b 10%,black 26%);mask-composite:intersect
+}
+.imp-seal{position:absolute;bottom:8%;left:4%;width:clamp(108px,9.4vw,162px);color:var(--peach);transform:rotate(-14deg)}
+.imp-seal text{font:600 9px 'DM Sans',sans-serif;letter-spacing:1.55px}
+.imp-seal image{filter:invert(1)}
+.imp-intro{padding:clamp(44px,4.7vw,90px) 0;margin-left:var(--gutter);width:46%;max-width:810px}
+.imp-brand{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+#impulsa .imp-kicker{display:flex;align-items:center;gap:14px;font:600 11px/1.4 'DM Sans',sans-serif;text-transform:uppercase;letter-spacing:.19em;color:var(--peach)}
+#impulsa .imp-kicker:before{content:'';width:34px;height:1px;background:currentColor;flex:none}
+#impulsa h1{font-size:clamp(92px,9.35vw,170px);line-height:.94;letter-spacing:-.074em;margin:28px 0 32px -.053em}
+#impulsa h1 em{display:block;font-size:1.06em;line-height:.96;letter-spacing:-.076em}
+#impulsa .imp-intro h2{font-size:clamp(22px,2.08vw,38px);line-height:1.24;letter-spacing:-.043em}
+#impulsa .imp-intro h2 strong{font-weight:600;white-space:nowrap}
+#impulsa .imp-intro p{margin:15px 0 28px;max-width:48ch;text-wrap:pretty}
+@media(prefers-reduced-motion:no-preference){
+ .imp-scene{animation:imp-expose .9s var(--imp-ease)}
+ .imp-intro h1 em{animation:imp-title .74s var(--imp-ease)}
+ #impulsa .imp-link,.imp-seal{transition:transform .4s var(--imp-ease),color .2s,border-color .2s}
+ .imp-top:has(.button:hover) .imp-seal{transform:rotate(-4deg)}
+ @keyframes imp-expose{from{transform:scale(1.022);opacity:.8}}
+ @keyframes imp-title{from{transform:translateY(.1em);opacity:.5}}
+}
+@media(max-width:1100px){
+ .imp-intro{width:48%}
+ .imp-seal{left:8%;bottom:6%}
+ #impulsa .button,#impulsa .imp-link{font-size:14px;gap:12px}
+}
+@media(max-width:900px){
+ .imp-top{min-height:560px}
+ .imp-intro{width:46%}
+ #impulsa h1{font-size:10.6vw}
+ .imp-scene{width:57%}
+ .imp-art{object-position:43% 50%;mask-image:linear-gradient(90deg,transparent 0%,#0004 15%,black 47%),linear-gradient(to top,transparent,#000b 10%,black 26%)}
+ .imp-seal{left:auto;right:5%;bottom:26%;width:82px}
+ #impulsa .button{padding-inline:17px;min-height:48px}
+ #impulsa .imp-kicker{font-size:10px;letter-spacing:.15em}
+}
+@media(max-width:700px){
+ #impulsa{--gutter:6%}
+ .imp-top{display:block;min-height:0;--picture:clamp(300px,94vw,510px)}
+ .imp-scene{width:100%;height:var(--picture)}
+ .imp-art{mask-image:linear-gradient(to top,transparent 0,#0008 25%,#000 65%),linear-gradient(65deg,#0001,#000 76%);object-position:50% 30%}
+ .imp-seal{width:clamp(74px,20vw,109px);right:var(--gutter);bottom:8%}
+ .imp-intro{width:auto;margin-inline:var(--gutter);padding:calc(var(--picture) * .53) 0 30px}
+ #impulsa .imp-top h1{font-size:clamp(62px,17.7vw,110px);margin:17px 0 24px -.05em}
+ #impulsa .imp-intro h2{font-size:clamp(19px,5.12vw,28px)}
+ #impulsa .imp-intro p{font-size:15px;margin:12px 0 20px;line-height:1.48;max-width:46ch}
+ #impulsa .imp-top .imp-actions{display:grid;grid-template-columns:1fr auto;gap:20px}
+ #impulsa .imp-top .imp-link{font-size:13px;gap:7px}
+}
+@media(max-width:368px){
+ #impulsa .imp-top .imp-actions{gap:13px}
+ #impulsa .imp-top .button,#impulsa .imp-top .imp-link{padding-inline:0;gap:5px;font-size:13px}
+}
+#impulsa .imp-intro .imp-kicker{color:#cabbb0;line-height:1.45;letter-spacing:.21em}
+.imp-top .contour{position:absolute;width:101%;height:100%;inset:0;color:var(--peach);pointer-events:none;opacity:.37;mask-image:linear-gradient(to right,#0002,#0001 22%,#000 49%,#0004 76%,#000)}
+.imp-top .imp-intro{position:relative}
+@media(prefers-reduced-motion:no-preference){
+ @supports (animation-timeline:view(block 0px)) and (animation-range:exit-crossing 0% exit-crossing 100%){
+  .imp-top .imp-art,.imp-top .contour{
+   animation:jc-marble linear both;
+   animation-timeline:view(block 0px);
+   animation-range:exit-crossing 0% exit-crossing 100%
+  }
+  .imp-top .contour{animation-name:jc-drift}
+ }
+}
+@media(max-width:700px){
+ #impulsa .imp-intro .imp-kicker{font-size:9px;letter-spacing:.15em;color:var(--text);text-shadow:0 1px 6px var(--bg)}
+ .imp-top .contour{height:var(--picture);opacity:.28;mask-image:linear-gradient(90deg,#0003,black)}
+}
+@media(max-width:368px){
+ body:where(:has(#impulsa))>header .nav-contact .arrow{display:none}
+ body:where(:has(#impulsa))>header .nav-contact{padding-inline:10px}
+ body:where(:has(#impulsa))>header .brand>span{font-size:15px;white-space:nowrap}
+}
